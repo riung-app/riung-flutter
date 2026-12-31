@@ -50,6 +50,7 @@ class RiungSpace {
     this.city,
     this.region,
     this.countryCode,
+    this.feedOpen = false,
     this.url,
   });
 
@@ -67,6 +68,8 @@ class RiungSpace {
     region: json['region'] as String?,
     countryCode: json['country_code'] as String?,
     timezone: json['timezone'] as String,
+    // Left out by a backend from before the feed: the feed is closed.
+    feedOpen: json['feed_open'] as bool? ?? false,
     url: json['url'] as String?,
   );
 
@@ -85,6 +88,10 @@ class RiungSpace {
 
   /// IANA name, for example `Asia/Jakarta`.
   final String timezone;
+
+  /// Whether the space shows its feed to the public. When false, the post
+  /// list is empty.
+  final bool feedOpen;
 
   /// The "Open in Riung" link. Null when the space has no public page, or
   /// when the backend does not send it yet.
@@ -196,6 +203,62 @@ class RiungEvent {
 
   /// The "Open in Riung" link. Null when the space has no public page, or
   /// when the backend does not send it yet.
+  final String? url;
+}
+
+/// A public post of the feed of the space.
+///
+/// There is no account ID, avatar or contact of the author, and no replies:
+/// only their number.
+class RiungPost {
+  const RiungPost({
+    required this.id,
+    required this.body,
+    required this.authorName,
+    required this.pinned,
+    required this.publishedAt,
+    required this.imageUrls,
+    required this.reactionCount,
+    required this.replyCount,
+    this.category,
+    this.url,
+  });
+
+  factory RiungPost.fromJson(Map<String, dynamic> json) => RiungPost(
+    id: json['id'] as String,
+    body: json['body'] as String,
+    authorName: json['author_name'] as String,
+    category: json['category'] as String?,
+    pinned: json['pinned'] as bool,
+    publishedAt: _date(json['published_at']),
+    imageUrls: [
+      for (final image in json['images'] as List)
+        (image as Map<String, dynamic>)['url'] as String,
+    ],
+    reactionCount: json['reaction_count'] as int,
+    replyCount: json['reply_count'] as int,
+    url: json['url'] as String?,
+  );
+
+  final String id;
+
+  /// Plain text, up to 5000 characters.
+  final String body;
+
+  /// Display name only.
+  final String authorName;
+  final String? category;
+  final bool pinned;
+  final DateTime publishedAt;
+
+  /// In display order. Each link is signed and stops working about one hour
+  /// after the answer. Do not store them; read the post again for fresh ones.
+  final List<String> imageUrls;
+  final int reactionCount;
+  final int replyCount;
+
+  /// The "Open in Riung" link. A post has no page of its own, so this is the
+  /// link of the space. Null as for the space.
   final String? url;
 }
 

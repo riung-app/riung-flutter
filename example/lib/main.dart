@@ -67,6 +67,10 @@ class _ExampleAppState extends State<ExampleApp> {
               child: Text(_isMember ? 'User: a member' : 'User: not joined'),
             ),
             OutlinedButton(
+              onPressed: () => setState(() => _feedOpen = !_feedOpen),
+              child: Text(_feedOpen ? 'Feed: open' : 'Feed: closed'),
+            ),
+            OutlinedButton(
               onPressed: () => setState(() => _dark = !_dark),
               child: Text(_dark ? 'Theme: dark' : 'Theme: light'),
             ),
@@ -89,6 +93,9 @@ final _now = DateTime.now().toUtc();
 
 // What the fake backend answers on `/membership`.
 var _isMember = true;
+
+// What the fake backend answers as `feed_open` of the space.
+var _feedOpen = true;
 
 Map<String, Object?> _event(int i, int daysFromNow, {bool canceled = false}) {
   final start = _now.add(Duration(days: daysFromNow));
@@ -123,6 +130,33 @@ final _events = [
   _event(2, 7),
   _event(3, 2),
   for (var i = 4; i < 30; i++) _event(i, -7 * (i - 3)),
+];
+
+const _postBodies = [
+  'Alhamdulillah, reuni akbar tahun ini dihadiri lebih dari 300 alumni. '
+      'Terima kasih untuk semua panitia dan donatur.',
+  'Ada yang punya info lowongan untuk lulusan baru di Surabaya? '
+      'Adik kelas kita banyak yang sedang mencari.',
+  'Dokumentasi bakti sosial pekan lalu sudah bisa dilihat. Semoga berkah.',
+  'Pengingat: kajian bulanan besok malam selepas Isya di aula utama.',
+];
+
+final _posts = [
+  for (var i = 0; i < 24; i++)
+    {
+      'id': 'post-$i',
+      'body': _postBodies[i % 4],
+      'author_name': ['Siti Aminah', 'Budi Santoso', 'Ahmad Fauzi'][i % 3],
+      'category': i % 4 == 3 ? 'Pengingat' : null,
+      'pinned': i == 0,
+      'published_at': _now
+          .subtract(Duration(hours: 5 * i + 1))
+          .toIso8601String(),
+      'images': <Map<String, String>>[],
+      'reaction_count': 40 - i,
+      'reply_count': i % 6,
+      'url': 'https://riung.app/s/alumni-durisawo',
+    },
 ];
 
 final _announcements = [
@@ -177,6 +211,7 @@ Future<http.Response> _fakeBackend(http.Request request) async {
     'members': _members,
     'events': _events,
     'announcements': _announcements,
+    'posts': _feedOpen ? _posts : const <Map<String, Object?>>[],
   };
   Object? body;
   if (segments.length == 1 && segments[0] == 'membership') {
@@ -185,7 +220,7 @@ Future<http.Response> _fakeBackend(http.Request request) async {
       'membership': _isMember ? _members.first : null,
     };
   } else if (segments.length == 1 && segments[0] == 'space') {
-    body = _space;
+    body = {..._space, 'feed_open': _feedOpen};
   } else if (lists[segments[0]] case final rows?) {
     if (segments.length == 1) {
       final query = request.url.queryParameters;

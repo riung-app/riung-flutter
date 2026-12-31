@@ -12,5 +12,6 @@ export 'src/widgets/announcements.dart'
     show RiungAnnouncementDetail, RiungAnnouncementList;
 export 'src/widgets/events.dart' show RiungEventDetail, RiungEventList;
 export 'src/widgets/members.dart' show RiungMemberList;
+export 'src/widgets/posts.dart' show RiungPostDetail, RiungPostList;
 export 'src/widgets/space.dart' show RiungSpaceDetail;
 export 'src/widgets/space_screen.dart' show RiungNavigation, RiungSpaceScreen;

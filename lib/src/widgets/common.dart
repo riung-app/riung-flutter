@@ -436,12 +436,20 @@ class PagedList<T> extends StatefulWidget {
     required this.itemBuilder,
     required this.emptyText,
     required this.strings,
+    this.header,
+    this.onRefresh,
   });
 
   final Future<RiungPage<T>> Function(int limit, int offset) load;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final String emptyText;
   final RiungStrings strings;
+
+  /// Scrolls away above the rows, and stays above the empty and error states.
+  final Widget? header;
+
+  /// Runs with a pull to refresh, next to the reload of the first page.
+  final Future<void> Function()? onRefresh;
 
   @override
   State<PagedList<T>> createState() => _PagedListState<T>();
@@ -459,6 +467,9 @@ class _PagedListState<T> extends State<PagedList<T>> {
   int _generation = 0;
 
   bool get _hasMore => _total == null || _items.length < _total!;
+
+  // Rows the header takes at the start of the list.
+  int get _lead => widget.header == null ? 0 : 1;
 
   @override
   void initState() {
@@ -504,6 +515,8 @@ class _PagedListState<T> extends State<PagedList<T>> {
       child = CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          if (widget.header case final header?)
+            SliverToBoxAdapter(child: header),
           SliverFillRemaining(
             hasScrollBody: false,
             child: _error != null
@@ -517,9 +530,12 @@ class _PagedListState<T> extends State<PagedList<T>> {
     } else {
       child = ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        itemCount: _items.length + (_hasMore || _error != null ? 1 : 0),
+        // A header brings its own space at the top.
+        padding: EdgeInsets.only(top: _lead == 0 ? 8 : 0, bottom: 8),
+        itemCount: _lead + _items.length + (_hasMore || _error != null ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index < _lead) return widget.header!;
+          index -= _lead;
           if (index < _items.length) {
             final item = widget.itemBuilder(context, _items[index]);
             return index == 0
@@ -538,7 +554,11 @@ class _PagedListState<T> extends State<PagedList<T>> {
         },
       );
     }
-    return RefreshIndicator(onRefresh: () => _load(reset: true), child: child);
+    return RefreshIndicator(
+      onRefresh: () =>
+          Future.wait([_load(reset: true), ?widget.onRefresh?.call()]),
+      child: child,
+    );
   }
 }
 

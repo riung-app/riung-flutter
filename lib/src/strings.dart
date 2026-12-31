@@ -47,6 +47,12 @@ class RiungStrings {
     required this.notJoinedTitle,
     required this.notJoined,
     required this.checkAgain,
+    required this.posts,
+    required this.post,
+    required this.noPosts,
+    required this.reactions,
+    required this.replies,
+    required this.repliesHint,
     required this.months,
   });
 
@@ -92,6 +98,12 @@ class RiungStrings {
     notJoinedTitle: 'You have not joined yet',
     notJoined: 'Join this community on Riung with the email you use in this app. Then come back and check again.',
     checkAgain: 'Check again',
+    posts: 'Posts',
+    post: 'Post',
+    noPosts: 'No posts yet.',
+    reactions: 'reactions',
+    replies: 'replies',
+    repliesHint: 'Open in Riung to read the replies or to reply.',
     months: [
       'Jan',
       'Feb',
@@ -150,6 +162,12 @@ class RiungStrings {
     notJoinedTitle: 'Kamu belum bergabung',
     notJoined: 'Bergabunglah dengan komunitas ini di Riung memakai email yang kamu pakai di aplikasi ini. Lalu kembali dan periksa lagi.',
     checkAgain: 'Periksa lagi',
+    posts: 'Kiriman',
+    post: 'Kiriman',
+    noPosts: 'Belum ada kiriman.',
+    reactions: 'reaksi',
+    replies: 'balasan',
+    repliesHint: 'Buka di Riung untuk membaca balasan atau membalas.',
     months: [
       'Jan',
       'Feb',
@@ -247,6 +265,23 @@ class RiungStrings {
 
   final String checkAgain;
 
+  /// Title of the feed.
+  final String posts;
+
+  /// Title of the post screen.
+  final String post;
+
+  final String noPosts;
+
+  /// Comes after the number of reactions, for screen readers.
+  final String reactions;
+
+  /// Comes after the number of replies, for screen readers.
+  final String replies;
+
+  /// Shown on a post: replies are not in this app.
+  final String repliesHint;
+
   /// Short month names, January first. Dates are written with these, so they
   /// follow the language of the texts.
   final List<String> months;
@@ -292,6 +327,12 @@ class RiungStrings {
     String? notJoinedTitle,
     String? notJoined,
     String? checkAgain,
+    String? posts,
+    String? post,
+    String? noPosts,
+    String? reactions,
+    String? replies,
+    String? repliesHint,
     List<String>? months,
   }) => RiungStrings(
     home: home ?? this.home,
@@ -334,6 +375,12 @@ class RiungStrings {
     notJoinedTitle: notJoinedTitle ?? this.notJoinedTitle,
     notJoined: notJoined ?? this.notJoined,
     checkAgain: checkAgain ?? this.checkAgain,
+    posts: posts ?? this.posts,
+    post: post ?? this.post,
+    noPosts: noPosts ?? this.noPosts,
+    reactions: reactions ?? this.reactions,
+    replies: replies ?? this.replies,
+    repliesHint: repliesHint ?? this.repliesHint,
     months: months ?? this.months,
   );
 }

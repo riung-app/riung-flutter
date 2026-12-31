@@ -42,6 +42,21 @@ void main() {
     }
   });
 
+  test('posts are read from /posts and /posts/{id}', () async {
+    final backend = FakeBackend()..posts = [postJson('p1'), postJson('p2')];
+
+    final page = await backend.client.listPosts(limit: 1, offset: 1);
+    final post = await backend.client.getPost('p1');
+
+    expect(page.items.single.id, 'p2');
+    expect(page.total, 2);
+    expect(post.id, 'p1');
+    expect(backend.requests.map((r) => '${r.url}'), [
+      'https://api.partner.example/riung/posts?limit=1&offset=1',
+      'https://api.partner.example/riung/posts/p1',
+    ]);
+  });
+
   test('membership is asked with the token and nothing else', () async {
     final backend = FakeBackend()..member = true;
 

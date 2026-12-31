@@ -34,7 +34,7 @@ dependencies:
   riung_flutter:
     git:
       url: https://github.com/riung-app/riung-flutter.git
-      ref: v0.2.0
+      ref: v0.3.0
 ```
 
 ## Show the space
@@ -84,13 +84,15 @@ Never return a Riung API key here.
 | `RiungEventDetail(client:, eventId:)` | One event. |
 | `RiungAnnouncementList(client:)` | All announcements, pinned first. |
 | `RiungAnnouncementDetail(client:, announcementId:)` | One announcement. |
+| `RiungPostList(client:)` | The public posts of the feed, pinned first. |
+| `RiungPostDetail(client:, postId:)` | One post, with every image. Replies are read on Riung. |
 | `RiungMemberList(client:)` | Member directory: name, roles and join date. No email address or phone number. |
 | `RiungSpaceDetail(client:)` | The space on one scrolling page, without navigation. The first design; prefer `RiungSpaceScreen`. |
 
 `RiungSpaceScreen` has four tabs:
 
 - **Home**: cover, logo, name, place and summary of the space, then its
-  upcoming events.
+  feed, or its upcoming events when the feed is closed.
 - **Events**, **Announcements**, **Members**: the lists above. A tab loads on
   its first visit and keeps its place afterwards.
 
@@ -195,6 +197,26 @@ RiungActions(
 )
 ```
 
+### Feed
+
+Home shows one of two things under the identity of the space:
+
+- **The feed**, when the space shows it to the public (`feed_open` of
+  `/space` is true): public posts, pinned first, loaded page by page. An open
+  feed without posts says "No posts yet."
+- **Upcoming events**, when the feed is closed, when your backend does not
+  send `feed_open`, or when it cannot serve `/posts` (404, or 502 for a key
+  without the scope). `/posts` is not called when `feed_open` is false.
+
+A post shows the name of its author, its text, images and the numbers of
+reactions and replies. Replies themselves are not in the data: the post screen
+points to "Open in Riung" to read them or to reply. `onPostTap` replaces the
+post screen with your own.
+
+Image links of posts stop working about one hour after the answer. Do not
+store them. A pull to refresh reads fresh ones, and an image that cannot load
+shows a placeholder.
+
 ### Members and non-members
 
 When the screen opens, `RiungSpaceScreen` asks your backend once whether the
@@ -289,6 +311,8 @@ serves exactly these.
 | `/members?limit=&offset=` | A page of members. |
 | `/events?limit=&offset=` | A page of events. |
 | `/events/{eventId}` | One event. |
+| `/posts?limit=&offset=` | Optional. A page of public posts. |
+| `/posts/{postId}` | Optional. One post. |
 | `/announcements?limit=&offset=` | A page of announcements. |
 | `/announcements/{announcementId}` | One announcement. |
 

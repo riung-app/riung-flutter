@@ -85,6 +85,37 @@ void main() {
     expect(draft.publishedAt, isNull);
   });
 
+  test('post parses, with and without the optional fields', () {
+    final post = RiungPost.fromJson({
+      ...postJson('p1', pinned: true, images: ['https://img.example/1.jpg']),
+      'category': 'Kabar',
+      'url': 'https://riung.app/s/alumni-durisawo',
+    });
+    expect(post.id, 'p1');
+    expect(post.body, 'Post p1');
+    expect(post.authorName, 'Author p1');
+    expect(post.category, 'Kabar');
+    expect(post.pinned, isTrue);
+    expect(post.publishedAt, DateTime.utc(2026, 12, 3, 3));
+    expect(post.imageUrls, ['https://img.example/1.jpg']);
+    expect(post.reactionCount, 4);
+    expect(post.replyCount, 2);
+    expect(post.url, 'https://riung.app/s/alumni-durisawo');
+
+    final bare = RiungPost.fromJson(postJson('p2'));
+    expect(bare.category, isNull);
+    expect(bare.imageUrls, isEmpty);
+    expect(bare.url, isNull);
+  });
+
+  test('feed_open is false when a backend leaves it out', () {
+    expect(RiungSpace.fromJson(spaceJson).feedOpen, isFalse);
+    expect(
+      RiungSpace.fromJson({...spaceJson, 'feed_open': true}).feedOpen,
+      isTrue,
+    );
+  });
+
   test('url is kept when sent, and null when null or left out', () {
     const url = 'https://riung.app/s/alumni-durisawo';
     final event = eventJson('e1', startsAt: DateTime.utc(2026));

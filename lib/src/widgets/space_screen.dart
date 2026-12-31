@@ -8,6 +8,7 @@ import 'announcements.dart';
 import 'common.dart';
 import 'events.dart';
 import 'members.dart';
+import 'posts.dart';
 import 'space_parts.dart';
 
 /// Where [RiungSpaceScreen] puts its menu.
@@ -34,6 +35,7 @@ class RiungSpaceScreen extends StatefulWidget {
     this.navigation = RiungNavigation.bottom,
     this.onEventTap,
     this.onAnnouncementTap,
+    this.onPostTap,
     this.onOpenLink,
     this.onSignIn,
     this.strings,
@@ -64,6 +66,9 @@ class RiungSpaceScreen extends StatefulWidget {
   /// Called in place of opening [RiungAnnouncementDetail].
   final ValueChanged<RiungAnnouncement>? onAnnouncementTap;
 
+  /// Called in place of opening [RiungPostDetail].
+  final ValueChanged<RiungPost>? onPostTap;
+
   /// Opens a `https://riung.app/...` address for "Open in Riung", in your
   /// app's own way. See [RiungActions.onOpenLink].
   final ValueChanged<Uri>? onOpenLink;
@@ -88,6 +93,11 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
   // Null while unknown: not asked yet, the backend has no such route, or the
   // check failed. Unknown never locks the user out.
   bool? _member;
+
+  // The backend said the feed is open but cannot serve the posts: an older
+  // proxy without the route, or a key without the scope. Home then shows
+  // upcoming events.
+  bool _feedUnavailable = false;
   Object? _error;
   bool _loading = true;
 
@@ -161,10 +171,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
         icon: Icons.home_outlined,
         selectedIcon: Icons.home,
         body: space != null
-            ? RefreshIndicator(
-                onRefresh: _load,
-                child: _home(space, s, notJoined: notJoined, locked: locked),
-              )
+            ? _home(space, s, notJoined: notJoined, locked: locked)
             : _loading
             ? spinner
             : ErrorView(error: _error, strings: s, onRetry: _retry),
@@ -282,42 +289,108 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
     );
   }
 
+  Future<RiungPage<RiungPost>> _loadPosts(int limit, int offset) async {
+    try {
+      return await widget.client.listPosts(limit: limit, offset: offset);
+    } on RiungException catch (error) {
+      // Sign-in and "try again later" are for the user to act on. Anything
+      // else on the first page means this backend has no feed to give.
+      final temporary =
+          error is RiungSignInRequiredException ||
+          error is RiungUnavailableException;
+      if (offset == 0 && !temporary && mounted) {
+        setState(() => _feedUnavailable = true);
+      }
+      rethrow;
+    }
+  }
+
+  // Home is the identity of the space, then one main block: the feed when
+  // the space shows it to the public, upcoming events otherwise.
   Widget _home(
     RiungSpace space,
     RiungStrings s, {
     required bool notJoined,
     required bool locked,
-  }) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.only(bottom: 24),
-    children: [
-      SpaceHeader(space: space, strings: s, showOpenInRiung: !notJoined),
-      if (notJoined)
-        _JoinInvitation(strings: s, url: space.url, onCheckAgain: _retry),
-      // The main block of Home. A feed can take this place later without
-      // touching the rest of the screen.
-      if (!locked)
-        Section<RiungEvent>(
-          key: ValueKey(_generation),
-          title: s.upcomingEvents,
-          emptyText: s.noUpcomingEvents,
-          strings: s,
-          load: () => upcomingEvents(widget.client, 5),
-          onSeeAll: () => _select(_eventsTab),
-          itemBuilder: (context, event) => EventTile(
-            event: event,
-            strings: s,
-            onTap: () => openEvent(
-              context,
-              widget.client,
-              event,
-              widget.strings,
-              widget.onEventTap,
+  }) {
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SpaceHeader(space: space, strings: s, showOpenInRiung: !notJoined),
+        if (notJoined)
+          _JoinInvitation(strings: s, url: space.url, onCheckAgain: _retry),
+      ],
+    );
+
+    if (!locked && space.feedOpen && !_feedUnavailable) {
+      return PagedList<RiungPost>(
+        // Pulling down also reads the space again; the posts come back with
+        // fresh image links.
+        onRefresh: _load,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            header,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  s.posts,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
             ),
+          ],
+        ),
+        load: _loadPosts,
+        emptyText: s.noPosts,
+        strings: s,
+        itemBuilder: (context, post) => PostTile(
+          post: post,
+          strings: s,
+          onTap: () => openPost(
+            context,
+            widget.client,
+            post,
+            widget.strings,
+            widget.onPostTap,
           ),
         ),
-    ],
-  );
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          header,
+          if (!locked)
+            Section<RiungEvent>(
+              key: ValueKey(_generation),
+              title: s.upcomingEvents,
+              emptyText: s.noUpcomingEvents,
+              strings: s,
+              load: () => upcomingEvents(widget.client, 5),
+              onSeeAll: () => _select(_eventsTab),
+              itemBuilder: (context, event) => EventTile(
+                event: event,
+                strings: s,
+                onTap: () => openEvent(
+                  context,
+                  widget.client,
+                  event,
+                  widget.strings,
+                  widget.onEventTap,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Shown to a user who is not a member of the space: what to do, and the way

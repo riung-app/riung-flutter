@@ -51,6 +51,24 @@ Map<String, Object?> announcementJson(String id, {bool pinned = false}) => {
   'updated_at': '2026-12-02T03:00:00Z',
 };
 
+Map<String, Object?> postJson(
+  String id, {
+  bool pinned = false,
+  List<String> images = const [],
+}) => {
+  'id': id,
+  'body': 'Post $id',
+  'author_name': 'Author $id',
+  'category': null,
+  'pinned': pinned,
+  'published_at': '2026-12-03T03:00:00Z',
+  'images': [
+    for (final url in images) {'url': url},
+  ],
+  'reaction_count': 4,
+  'reply_count': 2,
+};
+
 Map<String, Object?> memberJson(int i) => {
   'id': 'member-$i',
   'name': 'Member $i',
@@ -79,6 +97,11 @@ class FakeBackend {
   List<Map<String, Object?>> members = [];
   List<Map<String, Object?>> events = [];
   List<Map<String, Object?>> announcements = [];
+  List<Map<String, Object?>> posts = [];
+
+  /// Answer `/posts` alone with this status while set. 404 is a backend from
+  /// before the route.
+  int? postsFailWith;
 
   /// Whether the user is a member. Null: the backend has no `/membership`
   /// route, as a backend built before it.
@@ -120,10 +143,16 @@ class FakeBackend {
     if (segments.length == 1 && segments[0] == 'space') {
       return json(200, space);
     }
+    if (segments[0] == 'posts') {
+      if (postsFailWith case final status?) {
+        return errorJson(status, 'FAILED', headers: {'retry-after': '5'});
+      }
+    }
     final rows = {
       'members': members,
       'events': events,
       'announcements': announcements,
+      'posts': posts,
     }[segments[0]]!;
     if (segments.length == 2) {
       final row = rows.where((row) => row['id'] == segments[1]).firstOrNull;

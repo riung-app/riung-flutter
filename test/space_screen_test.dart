@@ -580,6 +580,191 @@ void main() {
     );
   }
 
+  group('feed', () {
+    FakeBackend feedBackend() => fullBackend()
+      ..space = {...spaceJson, 'feed_open': true}
+      ..posts = [
+        postJson('pin', pinned: true),
+        for (var i = 1; i <= 30; i++) postJson('p$i'),
+      ];
+
+    List<String> paths(FakeBackend backend) => [
+      for (final r in backend.requests) r.url.path.split('/').last,
+    ];
+
+    testWidgets('an open feed is Home, page by page', (tester) async {
+      final backend = feedBackend();
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+      expect(find.text('Alumni Durisawo'), findsNWidgets(2));
+      expect(find.text('Posts'), findsOneWidget);
+      expect(find.text('Post pin'), findsOneWidget);
+      // A row is one node for a screen reader, numbers in words.
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Pinned[\s\S]*4 reactions[\s\S]*2 replies'),
+        ),
+        findsOneWidget,
+      );
+      // The feed takes the place of upcoming events, and is not read whole.
+      expect(find.text('Upcoming events'), findsNothing);
+      expect(paths(backend), isNot(contains('events')));
+      expect(
+        backend.requests
+            .where((r) => r.url.path.endsWith('/posts'))
+            .single
+            .url
+            .queryParameters,
+        {'limit': '20', 'offset': '0'},
+      );
+    });
+
+    testWidgets('a post opens with its numbers and the way to the replies', (
+      tester,
+    ) async {
+      final backend = feedBackend()
+        ..posts = [
+          {...postJson('p1'), 'url': 'https://riung.app/s/alumni-durisawo'},
+        ];
+      final opened = <String>[];
+      await pumpScreen(
+        tester,
+        RiungSpaceScreen(
+          client: backend.client,
+          onOpenLink: (uri) => opened.add('$uri'),
+        ),
+      );
+
+      await tester.tap(find.text('Post p1'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Post'), findsOneWidget);
+      expect(find.text(RiungStrings.en.repliesHint), findsOneWidget);
+      await tester.tap(find.text('Open in Riung'));
+      expect(opened, ['https://riung.app/s/alumni-durisawo']);
+    });
+
+    testWidgets('an open feed without posts says so, and shows no events', (
+      tester,
+    ) async {
+      final backend = feedBackend()..posts = [];
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+      expect(find.text('No posts yet.'), findsOneWidget);
+      expect(find.text('Alumni Durisawo'), findsNWidgets(2));
+      expect(find.text('Upcoming events'), findsNothing);
+    });
+
+    testWidgets('a closed feed shows upcoming events and asks for no post', (
+      tester,
+    ) async {
+      final backend = feedBackend()..space = {...spaceJson, 'feed_open': false};
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+      expect(find.text('Upcoming events'), findsOneWidget);
+      expect(paths(backend), isNot(contains('posts')));
+    });
+
+    for (final status in [404, 502]) {
+      testWidgets('a backend that answers $status on /posts shows events', (
+        tester,
+      ) async {
+        final backend = feedBackend()..postsFailWith = status;
+
+        await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+        expect(find.text('Upcoming events'), findsOneWidget);
+        expect(find.text('Reuni akbar'), findsOneWidget);
+        expect(find.text(RiungStrings.en.retry), findsNothing);
+      });
+    }
+
+    testWidgets('a busy service keeps the feed and offers a retry', (
+      tester,
+    ) async {
+      final backend = feedBackend()..postsFailWith = 503;
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+      // The wait the backend asked for.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      expect(find.text('Upcoming events'), findsNothing);
+      backend.postsFailWith = null;
+      await tester.tap(find.text(RiungStrings.en.retry));
+      await tester.pumpAndSettle();
+      expect(find.text('Post pin'), findsOneWidget);
+    });
+
+    testWidgets('pull to refresh reads the space and the posts again', (
+      tester,
+    ) async {
+      final backend = feedBackend();
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+      backend.requests.clear();
+
+      await tester.fling(find.text('Post pin'), const Offset(0, 400), 1000);
+      await tester.pumpAndSettle();
+
+      expect(paths(backend), containsAll(['space', 'posts']));
+    });
+
+    testWidgets('a post image that cannot load falls back to a placeholder', (
+      tester,
+    ) async {
+      final backend = feedBackend()
+        ..posts = [
+          postJson(
+            'p1',
+            images: ['https://img.example/a.jpg', 'https://img.example/b.jpg'],
+          ),
+        ];
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+      expect(find.text('+1'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a user who has not joined sees no feed', (tester) async {
+      final backend = feedBackend()..member = false;
+
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+
+      expect(find.text('You have not joined yet'), findsOneWidget);
+      expect(paths(backend), isNot(contains('posts')));
+    });
+
+    testWidgets('the feed fits a narrow screen with large text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final backend = feedBackend()
+        ..posts = [
+          {
+            ...postJson('p1', pinned: true),
+            'author_name': 'Nama penulis yang sangat panjang sekali ' * 3,
+            'category': 'Kategori yang panjang',
+          },
+        ];
+
+      await pumpScreen(
+        tester,
+        RiungSpaceScreen(client: backend.client, strings: RiungStrings.id),
+        textScale: 2,
+      );
+
+      expect(find.text('Kiriman'), findsOneWidget);
+    });
+  });
+
   group('membership', () {
     testWidgets('a member sees everything, after one check', (tester) async {
       final backend = fullBackend()..member = true;

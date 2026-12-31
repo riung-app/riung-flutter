@@ -1,3 +1,19 @@
+## 0.3.0
+
+- Feed: Home of `RiungSpaceScreen` shows the public posts of the space when
+  `feed_open` of `/space` is true, page by page, and upcoming events
+  otherwise. A backend without `feed_open` or without `/posts` keeps showing
+  upcoming events.
+- New `RiungPostList`, `RiungPostDetail`, `RiungPost`, `RiungSpace.feedOpen`,
+  `RiungClient.listPosts()` and `getPost()`, and `onPostTap` on
+  `RiungSpaceScreen`.
+
+**Changed**
+
+- `RiungStrings` has new required texts: `posts`, `post`, `noPosts`,
+  `reactions`, `replies`, `repliesHint`. Code that builds its own with
+  `RiungStrings.en.copyWith(...)` is not affected.
+
 ## 0.2.0
 
 - New `RiungSpaceScreen`: the space behind one menu with Home, Events,

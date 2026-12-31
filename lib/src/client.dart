@@ -103,6 +103,14 @@ class RiungClient {
     RiungAnnouncement.fromJson,
   );
 
+  /// Public posts of the feed, pinned first, then newest. Empty when
+  /// [RiungSpace.feedOpen] is false.
+  Future<RiungPage<RiungPost>> listPosts({int limit = 20, int offset = 0}) =>
+      _list('/posts', limit, offset, RiungPost.fromJson);
+
+  Future<RiungPost> getPost(String postId) =>
+      _get('/posts/${Uri.encodeComponent(postId)}', RiungPost.fromJson);
+
   /// Closes the HTTP client. Call it when the client is no longer needed.
   void close() => _http.close();
 
