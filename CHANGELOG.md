@@ -1,3 +1,7 @@
+## 0.5.1
+
+- The member search field has the Riung standard size: 44 high, a full pill.
+
 ## 0.5.0
 
 - The member list has a search by name. `RiungClient.listMembers` takes

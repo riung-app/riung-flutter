@@ -476,6 +476,8 @@ void main() {
         .map((request) => request.url.query);
 
     await pumpScreen(tester, RiungMemberList(client: backend.client));
+    // The Riung standard height of a field.
+    expect(tester.getSize(find.byType(TextField)).height, 44);
     // Only the first page is fetched until the list is scrolled.
     expect(asked(), ['limit=20&offset=0']);
     await tester.drag(find.byType(ListView), const Offset(0, -3000));

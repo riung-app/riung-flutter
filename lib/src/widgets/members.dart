@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../client.dart';
@@ -131,46 +132,64 @@ class _RiungMemberListState extends State<RiungMemberList> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              controller: _field,
-              onChanged: _typed,
-              onSubmitted: _search,
-              maxLength: _maxQuery,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: s.searchMembers,
-                hintStyle: TextStyle(color: scheme.onSurfaceVariant),
-                prefixIcon: Padding(
-                  padding: const EdgeInsetsDirectional.only(start: 14, end: 8),
-                  child: RiungIcon(
-                    HugeIcons.strokeRoundedSearch01,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                  ),
+            // The Riung search field: 44 high, a full pill, no border.
+            child: SizedBox(
+              height: 44,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  shape: const StadiumBorder(),
                 ),
-                prefixIconConstraints: const BoxConstraints(),
-                suffixIcon: _field.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: s.clearSearch,
-                        onPressed: () {
-                          _field.clear();
-                          _search('');
-                        },
-                        icon: const RiungIcon(
-                          HugeIcons.strokeRoundedCancel01,
-                          size: 18,
+                child: TextField(
+                  controller: _field,
+                  onChanged: _typed,
+                  onSubmitted: _search,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(_maxQuery),
+                  ],
+                  textInputAction: TextInputAction.search,
+                  textAlignVertical: TextAlignVertical.center,
+                  decoration: InputDecoration(
+                    hintText: s.searchMembers,
+                    hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+                    prefixIcon: Center(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: 14,
+                          end: 10,
+                        ),
+                        child: RiungIcon(
+                          HugeIcons.strokeRoundedSearch01,
+                          size: 19,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
-                filled: true,
-                fillColor: scheme.surfaceContainerHighest,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(999),
-                  borderSide: BorderSide.none,
+                    ),
+                    prefixIconConstraints: const BoxConstraints.tightFor(
+                      width: 44,
+                      height: 44,
+                    ),
+                    suffixIcon: _field.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: s.clearSearch,
+                            onPressed: () {
+                              _field.clear();
+                              _search('');
+                            },
+                            icon: const RiungIcon(
+                              HugeIcons.strokeRoundedCancel01,
+                              size: 18,
+                            ),
+                          ),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
-                counterText: '',
               ),
             ),
           ),
