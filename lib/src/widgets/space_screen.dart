@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../client.dart';
 import '../models.dart';
@@ -6,6 +7,8 @@ import '../strings.dart';
 import 'about.dart';
 import 'announcements.dart';
 import 'common.dart';
+import 'compose.dart';
+import 'dock.dart';
 import 'events.dart';
 import 'members.dart';
 import 'posts.dart';
@@ -32,6 +35,7 @@ class RiungSpaceScreen extends StatefulWidget {
     required this.client,
     this.showMembers = true,
     this.membersOnly = true,
+    this.memberActions = false,
     this.navigation = RiungNavigation.bottom,
     this.onEventTap,
     this.onAnnouncementTap,
@@ -57,6 +61,16 @@ class RiungSpaceScreen extends StatefulWidget {
   /// needs `GET /membership` on your backend; without it, or when the check
   /// fails, everything is shown.
   final bool membersOnly;
+
+  /// Lets the user act in the space without leaving your app: join it, write
+  /// a post, react and reply.
+  ///
+  /// Set it only when your backend serves the member actions
+  /// (`riung.WithMemberActions()` in riung-go, with a key that has the
+  /// `posts:write` and `members:join` scopes). What the user does appears in
+  /// Riung under their own name. Off, the default: the screen only reads,
+  /// and joining happens on Riung.
+  final bool memberActions;
 
   final RiungNavigation navigation;
 
@@ -94,6 +108,9 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
   // check failed. Unknown never locks the user out.
   bool? _member;
 
+  // Name of the user in the space, for the composer.
+  String? _memberName;
+
   // The backend said the feed is open but cannot serve the posts: an older
   // proxy without the route, or a key without the scope. Home then shows
   // upcoming events.
@@ -117,7 +134,10 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
   Future<void> _load() async {
     // One check per load of the screen, never per tab.
     final membership = widget.client.getMembership().then<bool?>(
-      (answer) => answer.member,
+      (answer) {
+        _memberName = answer.membership?.name;
+        return answer.member;
+      },
       // A failed check keeps the last answer.
       onError: (_) => _member,
     );
@@ -141,8 +161,14 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       // What is on screen stays; a failed refresh only says so.
       if (_space != null) {
         final s = widget.strings ?? RiungStrings.of(context);
-        ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(errorText(s, error))));
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(errorText(s, error)),
+            // Above the floating menu, not on it.
+            behavior: SnackBarBehavior.floating,
+            margin: EdgeInsets.fromLTRB(16, 0, 16, RiungDock.space(context)),
+          ),
+        );
       }
     }
   }
@@ -158,7 +184,10 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      RiungTheme(child: Builder(builder: _build));
+
+  Widget _build(BuildContext context) {
     final s = widget.strings ?? RiungStrings.of(context);
     final client = widget.client;
     final space = _space;
@@ -168,8 +197,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       (
         label: s.home,
         shortLabel: s.home,
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
+        icon: HugeIcons.strokeRoundedDashboardSquare01,
         body: space != null
             ? _home(space, s, notJoined: notJoined, locked: locked)
             : _loading
@@ -179,8 +207,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       (
         label: s.events,
         shortLabel: s.events,
-        icon: Icons.event_outlined,
-        selectedIcon: Icons.event,
+        icon: HugeIcons.strokeRoundedCalendar03,
         body: RiungEventList(
           client: client,
           onEventTap: widget.onEventTap,
@@ -191,8 +218,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       (
         label: s.announcements,
         shortLabel: s.navAnnouncements,
-        icon: Icons.campaign_outlined,
-        selectedIcon: Icons.campaign,
+        icon: HugeIcons.strokeRoundedMegaphone01,
         body: RiungAnnouncementList(
           client: client,
           onAnnouncementTap: widget.onAnnouncementTap,
@@ -204,8 +230,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
         (
           label: s.members,
           shortLabel: s.members,
-          icon: Icons.group_outlined,
-          selectedIcon: Icons.group,
+          icon: HugeIcons.strokeRoundedUserGroup,
           body: RiungMemberList(
             client: client,
             strings: widget.strings,
@@ -217,6 +242,14 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
     // A user who has not joined stays on Home, without a menu.
     final tab = !locked && _tab < tabs.length ? _tab : 0;
     final onTop = widget.navigation == RiungNavigation.top;
+
+    // Home runs under the status bar, cover first. Every other tab starts
+    // below the floating header.
+    final top = MediaQuery.paddingOf(context).top;
+    final flush = tab == 0 && !onTop;
+    final menu = !onTop && !locked;
+    final canClose = ModalRoute.of(context)?.canPop ?? false;
+    final theme = Theme.of(context);
 
     final stack = IndexedStack(
       index: tab,
@@ -233,6 +266,8 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       child: RiungActions(
         onOpenLink: widget.onOpenLink,
         onSignIn: widget.onSignIn,
+        memberActions: widget.memberActions && _member == true,
+        memberName: _memberName,
         // The system back button goes to Home first, then leaves the screen.
         child: PopScope(
           canPop: tab == 0,
@@ -240,53 +275,137 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
             if (!didPop) _select(0);
           },
           child: Scaffold(
-            appBar: RiungAppBar(title: space?.name ?? '', strings: s),
-            body: SafeArea(
-              child: contentWidth(
-                onTop && !locked
-                    ? Column(
-                        children: [
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Row(
-                              spacing: 8,
-                              children: [
-                                for (final (index, item) in tabs.indexed)
-                                  ChoiceChip(
-                                    label: Text(item.label),
-                                    selected: index == tab,
-                                    showCheckmark: false,
-                                    onSelected: (_) => _select(index),
-                                  ),
-                              ],
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  // The lists read the room of the floating menu from here.
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      padding: EdgeInsets.only(
+                        bottom: menu ? RiungDock.space(context) : 0,
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Padding(
+                        padding: EdgeInsets.only(top: flush ? 0 : top + 60),
+                        child: contentWidth(
+                          onTop && !locked
+                              ? Column(
+                                  children: [
+                                    SingleChildScrollView(
+                                      scrollDirection: Axis.horizontal,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      child: Row(
+                                        spacing: 8,
+                                        children: [
+                                          for (final (index, item)
+                                              in tabs.indexed)
+                                            ChoiceChip(
+                                              label: Text(item.label),
+                                              selected: index == tab,
+                                              showCheckmark: false,
+                                              onSelected: (_) => _select(index),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Expanded(child: stack),
+                                  ],
+                                )
+                              : stack,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                // The header floats: an X that closes the screen, and the
+                // Riung logo. On Home both sit on the cover.
+                Positioned(
+                  top: top + 8,
+                  left: 16,
+                  right: 16,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      if (canClose)
+                        Glass(
+                          child: SizedBox.square(
+                            dimension: 44,
+                            child: IconButton(
+                              tooltip: s.close,
+                              icon: const RiungIcon(
+                                HugeIcons.strokeRoundedCancel01,
+                                size: 20,
+                              ),
+                              color: theme.colorScheme.onSurface,
+                              // Closes the screen from any tab.
+                              onPressed: () => Navigator.of(context).pop(),
                             ),
                           ),
-                          Expanded(child: stack),
-                        ],
-                      )
-                    : stack,
-              ),
-            ),
-            bottomNavigationBar: onTop || locked
-                ? null
-                : NavigationBar(
-                    selectedIndex: tab,
-                    onDestinationSelected: _select,
-                    destinations: [
-                      for (final item in tabs)
-                        NavigationDestination(
-                          icon: Icon(item.icon),
-                          selectedIcon: Icon(item.selectedIcon),
-                          label: item.shortLabel,
-                          tooltip: item.label,
                         ),
+                      Expanded(
+                        child: flush
+                            ? const SizedBox.shrink()
+                            : Text(
+                                onTop ? space?.name ?? '' : tabs[tab].label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                      Glass(child: RiungLogoButton(strings: s)),
                     ],
                   ),
+                ),
+                if (menu)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: RiungDock(
+                      selectedIndex: tab,
+                      onSelected: _select,
+                      items: [
+                        for (final item in tabs)
+                          (
+                            label: item.label,
+                            shortLabel: item.shortLabel,
+                            icon: item.icon,
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _compose(RiungStrings s, String name) async {
+    final receipt = await showComposer(
+      context,
+      strings: s,
+      title: s.newPost,
+      hint: s.composerHint,
+      action: s.postAction,
+      authorName: name,
+      send: (body, requestId) =>
+          widget.client.createPost(body, requestId: requestId),
+    );
+    if (receipt == null || !mounted) return;
+    if (receipt.pendingReview) {
+      showNotice(context, s.pendingReview);
+    } else {
+      setState(() => _generation++);
+    }
   }
 
   Future<RiungPage<RiungPost>> _loadPosts(int limit, int offset) async {
@@ -318,12 +437,20 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       children: [
         SpaceHeader(space: space, strings: s, showOpenInRiung: !notJoined),
         if (notJoined)
-          _JoinInvitation(strings: s, url: space.url, onCheckAgain: _retry),
+          _JoinInvitation(
+            strings: s,
+            url: space.url,
+            onCheckAgain: _retry,
+            client: widget.memberActions ? widget.client : null,
+          ),
       ],
     );
 
     if (!locked && space.feedOpen && !_feedUnavailable) {
+      final name = _memberName;
       return PagedList<RiungPost>(
+        // Reads again after the user posted.
+        key: ValueKey(_generation),
         // Pulling down also reads the space again; the posts come back with
         // fresh image links.
         onRefresh: _load,
@@ -332,7 +459,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
           children: [
             header,
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
               child: Semantics(
                 header: true,
                 child: Text(
@@ -341,6 +468,12 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
                 ),
               ),
             ),
+            if (widget.memberActions && _member == true && name != null)
+              ComposePrompt(
+                name: name,
+                strings: s,
+                onTap: () => _compose(s, name),
+              ),
           ],
         ),
         load: _loadPosts,
@@ -349,6 +482,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
         itemBuilder: (context, post) => PostTile(
           post: post,
           strings: s,
+          client: widget.client,
           onTap: () => openPost(
             context,
             widget.client,
@@ -364,7 +498,9 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
       onRefresh: _load,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.only(
+          bottom: 24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           header,
           if (!locked)
@@ -393,58 +529,114 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
   }
 }
 
-/// Shown to a user who is not a member of the space: what to do, and the way
-/// into Riung.
-class _JoinInvitation extends StatelessWidget {
+/// Shown to a user who is not a member of the space: what to do, and the
+/// way in. With a [client] the user joins here; Riung is the way in
+/// otherwise, and whenever joining here is refused.
+class _JoinInvitation extends StatefulWidget {
   const _JoinInvitation({
     required this.strings,
     required this.url,
     required this.onCheckAgain,
+    required this.client,
   });
 
   final RiungStrings strings;
   final String? url;
   final VoidCallback onCheckAgain;
+  final RiungClient? client;
+
+  @override
+  State<_JoinInvitation> createState() => _JoinInvitationState();
+}
+
+class _JoinInvitationState extends State<_JoinInvitation> {
+  bool _joining = false;
+  String? _refused;
+
+  Future<void> _join() async {
+    setState(() {
+      _joining = true;
+      _refused = null;
+    });
+    try {
+      await widget.client!.join();
+      // The screen reads the membership again and opens up.
+      widget.onCheckAgain();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _joining = false;
+        _refused = actionErrorText(widget.strings, error);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final strings = widget.strings;
+    final here = widget.client != null;
+    final refused = _refused;
+    // Stands on the page as it is, like every empty state of the Riung app:
+    // no card around it.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: softFill(theme.colorScheme),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(24, 32, 24, 0),
+      child: Column(
+        children: [
+          DecoratedBox(
+            decoration: ShapeDecoration(
+              color: softFill(scheme),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            child: const Padding(
+              padding: EdgeInsets.all(14),
+              child: RiungIcon(HugeIcons.strokeRoundedUserAdd01, size: 28),
+            ),
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  strings.notJoinedTitle,
-                  style: theme.textTheme.titleMedium,
-                ),
+          const SizedBox(height: 12),
+          Semantics(
+            header: true,
+            child: Text(
+              strings.notJoinedTitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
-              Text(
-                strings.notJoined,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-              OpenInRiung(strings: strings, uri: riungLink(url)),
-              TextButton(
-                onPressed: onCheckAgain,
-                child: Text(strings.checkAgain),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: refused != null,
+            child: Text(
+              refused ?? (here ? strings.notJoinedJoinHere : strings.notJoined),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (here && refused == null)
+            FilledButton(
+              onPressed: _joining ? null : _join,
+              child: Text(strings.join),
+            )
+          else ...[
+            OpenInRiung(
+              strings: strings,
+              uri: riungLink(widget.url),
+              alignment: Alignment.center,
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: widget.onCheckAgain,
+              child: Text(strings.checkAgain),
+            ),
+          ],
+        ],
       ),
     );
   }

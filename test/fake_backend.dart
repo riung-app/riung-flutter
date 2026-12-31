@@ -69,6 +69,14 @@ Map<String, Object?> postJson(
   'reply_count': 2,
 };
 
+Map<String, Object?> replyJson(String id, {String? parentId}) => {
+  'id': id,
+  'parent_id': parentId,
+  'body': 'Reply $id',
+  'author_name': 'Replier $id',
+  'created_at': '2026-12-03T04:00:00Z',
+};
+
 Map<String, Object?> memberJson(int i) => {
   'id': 'member-$i',
   'name': 'Member $i',
@@ -98,6 +106,21 @@ class FakeBackend {
   List<Map<String, Object?>> events = [];
   List<Map<String, Object?>> announcements = [];
   List<Map<String, Object?>> posts = [];
+
+  /// Replies of every post. Null: a backend from before the route.
+  List<Map<String, Object?>>? replies = [];
+
+  /// Whether the backend serves the member actions.
+  bool actions = true;
+
+  /// Refuse every member action with this status and code while set.
+  (int, String)? refuseWith;
+
+  /// Answer a new post or reply as waiting for review.
+  bool reviewFirst = false;
+
+  /// The posts the user reacted to.
+  final reacted = <String>{};
 
   /// Answer `/posts` alone with this status while set. 404 is a backend from
   /// before the route.
@@ -130,6 +153,7 @@ class FakeBackend {
       return errorJson(status, 'FAILED', headers: {'retry-after': ?retryAfter});
     }
     final segments = request.url.pathSegments.skip(1).toList();
+    if (request.method != 'GET') return _act(request, segments);
     if (segments.length == 1 && segments[0] == 'membership') {
       if (membershipFailWith case final status?) {
         return errorJson(status, 'FAILED');
@@ -146,6 +170,16 @@ class FakeBackend {
     if (segments[0] == 'posts') {
       if (postsFailWith case final status?) {
         return errorJson(status, 'FAILED', headers: {'retry-after': '5'});
+      }
+      if (segments.length == 3) {
+        final rows = replies;
+        if (rows == null) return errorJson(404, 'NOT_FOUND');
+        return json(200, {
+          'items': rows,
+          'total': rows.length,
+          'limit': 100,
+          'offset': 0,
+        });
       }
     }
     final rows = {
@@ -166,5 +200,45 @@ class FakeBackend {
       'limit': limit,
       'offset': offset,
     });
+  }
+
+  http.Response _act(http.Request request, List<String> segments) {
+    if (!actions) return errorJson(405, 'METHOD_NOT_ALLOWED');
+    if (refuseWith case (final status, final code)?) {
+      return errorJson(status, code);
+    }
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final receipt = {
+      'id': 'new-${requests.length}',
+      'status': reviewFirst ? 'pending_review' : 'published',
+    };
+    switch (segments) {
+      case ['join']:
+        member = true;
+        return json(200, {'member': true, 'membership': memberJson(7)});
+      case ['posts']:
+        if (!reviewFirst) {
+          posts = [
+            {...postJson('mine'), 'body': body['body'], 'reaction_count': 0},
+            ...posts,
+          ];
+        }
+        return json(200, receipt);
+      case ['posts', _, 'replies']:
+        if (!reviewFirst) {
+          replies = [
+            ...?replies,
+            {...replyJson('mine'), 'body': body['body']},
+          ];
+        }
+        return json(200, receipt);
+      case ['posts', final id, 'reaction']:
+        body['reacted'] == true ? reacted.add(id) : reacted.remove(id);
+        return json(200, {
+          'reacted': reacted.contains(id),
+          'reaction_count': 4 + (reacted.contains(id) ? 1 : 0),
+        });
+    }
+    return errorJson(404, 'NOT_FOUND');
   }
 }

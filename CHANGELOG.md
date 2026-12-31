@@ -1,3 +1,67 @@
+## 0.4.0
+
+`RiungSpaceScreen` now looks like a space in the Riung app.
+
+- No app bar. An X that closes the screen and the Riung logo float on glass;
+  on Home they sit on the cover, which starts at the top edge of the screen.
+- The menu is the floating pill of the Riung app instead of a Material
+  navigation bar: icons only, the active one in Riung blue with its label.
+- The identity of the space follows the Riung app: wide cover (art in the colors
+  of the Riung logo when the space has none), the logo hanging over its end, then name, place
+  and summary.
+- Rows follow the Riung app: posts as thread rows with a swipeable gallery,
+  events with the date up the side, announcements with a calendar page,
+  members with roles or the join date on one line.
+
+Members act without leaving your app, with `memberActions: true` on
+`RiungSpaceScreen` (or on `RiungActions` around a widget used on its own).
+It needs a backend that serves the member actions: riung-go with
+`riung.WithMemberActions()` and a key with the `posts:write` and
+`members:join` scopes.
+
+- Join the space from the "not joined yet" state.
+- Write a post from the feed, react to a post, reply to a post.
+- The post screen lists the published replies.
+- The sheets that write a post and a reply are laid out like the composer of
+  the Riung app.
+- A pinned post no longer carries a pin icon; it still comes first.
+- New on `RiungClient`: `listReplies`, `createPost`, `createReply`,
+  `setReaction`, `join`, `newRequestId`. New `RiungReply`, `RiungReceipt`,
+  `RiungReaction`, `RiungPost.reacted`, and `RiungRefusedException` with
+  `RiungRefusal` for a refusal the user can act on.
+
+- Icons are HugeIcons, as in the Riung app.
+- An event is laid out like an event in the Riung app: floating back button,
+  square cover, status and format, title, date tile, and the text under
+  "About".
+- Events, announcements and posts are shown whole and no longer carry an
+  "Open in Riung" button. It stays on the identity of the space, the "not
+  joined yet" state and the "What is Riung?" sheet.
+- "Open in Riung" sits at the end of the row of the logo, as an ink button.
+- The "not joined yet" state stands on the page without a card.
+
+**Changed**
+
+- The screens no longer take the colors of your theme. They wear the Riung
+  look: white surfaces, ink text and buttons, Riung blue as the accent. The
+  brightness and the font of your theme still apply.
+- New dependency: `hugeicons`.
+- `RiungStrings` has new required texts: `close`, `about`, `upcoming`,
+  `live`, `ended`, `online`, `inPerson`, `hybrid`, `noDescription`, and for
+  the member actions `join`, `notJoinedJoinHere`, `joinNoAccount`,
+  `joinNotOpen`, `joinFirst`, `newPost`, `composerHint`, `postAction`,
+  `reply`, `replyHint`, `replyingTo`, `noReplies`, `cancel`, `pendingReview`,
+  `actionFailed`, `notAllowed`, `contentRejected`, `love`. It no
+  longer has `repliesHint`. Code that builds its own
+  with `RiungStrings.en.copyWith(...)` is not affected.
+- `RiungException` has a new subclass, `RiungRefusedException`: a `switch`
+  over every subclass needs the new case. A refusal with one of its codes
+  used to be a `RiungRequestException` or `RiungNotFoundException`.
+- The "What is Riung?" sheet no longer says the access is read-only.
+- A member row shows its roles as one line of text, not as labels, and the
+  join date only when the member has no roles.
+- An announcement row previews one line of its text, not two.
+
 ## 0.3.0
 
 - Feed: Home of `RiungSpaceScreen` shows the public posts of the space when

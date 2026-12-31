@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riung_flutter/riung_flutter.dart';
+import 'package:riung_flutter/src/widgets/dock.dart';
+import 'package:riung_flutter/src/widgets/space_parts.dart';
 
 import 'fake_backend.dart';
 
@@ -11,6 +14,12 @@ Future<void> pumpScreen(
   ThemeData? theme,
   double textScale = 1,
 }) async {
+  // A phone, unless the test chose a size.
+  if (tester.view.physicalSize == const Size(2400, 1800)) {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
   await tester.pumpWidget(
     MaterialApp(
       theme: theme,
@@ -37,8 +46,11 @@ FakeBackend fullBackend() => FakeBackend()
   ..announcements = [announcementJson('a1', pinned: true)]
   ..members = [for (var i = 1; i <= 30; i++) memberJson(i)];
 
-NavigationBar navigationBar(WidgetTester tester) =>
-    tester.widget(find.byType(NavigationBar));
+Finder hugeIcon(List<List<dynamic>> icon) => find.byWidgetPredicate(
+  (widget) => widget is HugeIcon && identical(widget.icon, icon),
+);
+
+RiungDock dock(WidgetTester tester) => tester.widget(find.byType(RiungDock));
 
 void main() {
   testWidgets('Home shows the space and upcoming events only', (tester) async {
@@ -46,12 +58,12 @@ void main() {
 
     await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
-    expect(find.text('Alumni Durisawo'), findsNWidgets(2)); // app bar + header
+    expect(find.text('Alumni Durisawo'), findsOneWidget);
     expect(find.text('Ponorogo, Jawa Timur'), findsOneWidget);
     expect(find.text('Upcoming events'), findsOneWidget);
     expect(find.text('Reuni akbar'), findsOneWidget);
     expect(find.text('Sudah lewat'), findsNothing);
-    expect(navigationBar(tester).destinations, hasLength(4));
+    expect(dock(tester).items, hasLength(4));
     // The other tabs load only when opened.
     expect(
       backend.requests.map((r) => r.url.path.split('/').last),
@@ -63,15 +75,15 @@ void main() {
     final backend = fullBackend();
     await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
-    await tester.tap(find.text('Events'));
+    await tester.tap(find.byTooltip('Events'));
     await tester.pumpAndSettle();
     expect(find.text('Sudah lewat'), findsOneWidget);
 
-    await tester.tap(find.text('Notices'));
+    await tester.tap(find.byTooltip('Announcements'));
     await tester.pumpAndSettle();
     expect(find.text('Announcement a1'), findsOneWidget);
 
-    await tester.tap(find.text('Members'));
+    await tester.tap(find.byTooltip('Members'));
     await tester.pumpAndSettle();
     expect(find.text('Member 1'), findsOneWidget);
     expect(
@@ -81,7 +93,7 @@ void main() {
 
     // A tab keeps what it loaded.
     final requests = backend.requests.length;
-    await tester.tap(find.text('Events'));
+    await tester.tap(find.byTooltip('Events'));
     await tester.pumpAndSettle();
     expect(backend.requests, hasLength(requests));
   });
@@ -92,7 +104,7 @@ void main() {
     await tester.tap(find.text('See all'));
     await tester.pumpAndSettle();
 
-    expect(navigationBar(tester).selectedIndex, 1);
+    expect(dock(tester).selectedIndex, 1);
     expect(find.text('Sudah lewat'), findsOneWidget);
   });
 
@@ -104,7 +116,7 @@ void main() {
       RiungSpaceScreen(client: backend.client, showMembers: false),
     );
 
-    expect(navigationBar(tester).destinations, hasLength(3));
+    expect(dock(tester).items, hasLength(3));
     expect(find.text('Members'), findsNothing);
   });
 
@@ -164,7 +176,7 @@ void main() {
     expect(find.text('Copy link'), findsNothing);
   });
 
-  testWidgets('"Open in Riung" uses the link of the data when there is one', (
+  testWidgets('"Open in Riung" uses the link of the space, on the space only', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(400, 1400);
@@ -198,26 +210,26 @@ void main() {
 
     // The identity of the space.
     await tester.tap(find.text('Open in Riung'));
-    // The event.
+    // An event shows itself whole; it does not send the user away.
     await tester.tap(find.text('Kajian'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Riung'));
+    expect(find.text('Open in Riung'), findsNothing);
     // The sheet of a screen opened from the space still knows the space.
     await tester.tap(find.bySemanticsLabel('About Riung'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Riung').last);
+    await tester.tap(find.text('Open in Riung'));
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    // The announcement: its link is the one of the space.
-    await tester.tap(find.text('Notices'));
+    // Nor does an announcement.
+    await tester.tap(find.byTooltip('Announcements'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Announcement a1'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Riung'));
+    expect(find.text('Open in Riung'), findsNothing);
 
-    expect(opened, [spaceUrl, '$spaceUrl/e/e1', spaceUrl, spaceUrl]);
+    expect(opened, [spaceUrl, spaceUrl]);
   });
 
   testWidgets('the not-joined invitation opens the link of the space', (
@@ -241,7 +253,7 @@ void main() {
     expect(opened, [spaceUrl]);
   });
 
-  testWidgets('the header has the round back button with an arrow', (
+  testWidgets('the header floats an X that closes the screen from any tab', (
     tester,
   ) async {
     final backend = fullBackend();
@@ -258,25 +270,80 @@ void main() {
         ),
       ),
     );
-    // The first screen of an app has nothing to go back to.
-    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    // The first screen of an app has nothing to close.
+    expect(hugeIcon(HugeIcons.strokeRoundedCancel01), findsNothing);
 
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(find.byType(BackButton), findsNothing);
-    expect(find.byTooltip('Back'), findsOneWidget);
-    expect(tester.getSize(find.byTooltip('Back')).shortestSide, 44);
+    expect(find.byType(AppBar), findsNothing);
+    expect(hugeIcon(HugeIcons.strokeRoundedArrowLeft02), findsNothing);
+    expect(tester.getSize(find.byTooltip('Close')).shortestSide, 44);
+    // The X and the logo sit on the cover, which starts at the top edge.
+    expect(tester.getTopLeft(find.byType(SpaceHeader)).dy, 0);
 
     // The system back button goes to Home before it leaves the screen.
-    await tester.tap(find.text('Members'));
+    await tester.tap(find.byTooltip('Members'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(navigationBar(tester).selectedIndex, 0);
+    expect(dock(tester).selectedIndex, 0);
 
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byTooltip('Members'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.byType(RiungSpaceScreen), findsNothing);
+  });
+
+  testWidgets('the screens wear the Riung look, not the theme of the host', (
+    tester,
+  ) async {
+    await pumpScreen(
+      tester,
+      RiungSpaceScreen(client: fullBackend().client),
+      theme: ThemeData(colorSchemeSeed: Colors.teal),
+    );
+    final scheme = Theme.of(tester.element(find.byType(RiungDock))).colorScheme;
+
+    expect(scheme.surface, Colors.white);
+    expect(scheme.primary, const Color(0xFF0F172A));
+    expect(scheme.tertiary, const Color(0xFF0048FF));
+    // A dark host app gets the dark Riung look.
+    await pumpScreen(
+      tester,
+      RiungSpaceScreen(client: fullBackend().client),
+      theme: ThemeData(brightness: Brightness.dark),
+    );
+    expect(
+      Theme.of(tester.element(find.byType(RiungDock))).colorScheme.surface,
+      Colors.black,
+    );
+  });
+
+  testWidgets('the menu shows a label for the active destination only', (
+    tester,
+  ) async {
+    await pumpScreen(tester, RiungSpaceScreen(client: fullBackend().client));
+    Finder inDock(String text) =>
+        find.descendant(of: find.byType(RiungDock), matching: find.text(text));
+
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(inDock('Home'), findsOneWidget);
+    expect(inDock('Events'), findsNothing);
+
+    await tester.tap(find.byTooltip('Events'));
+    await tester.pumpAndSettle();
+    expect(inDock('Events'), findsOneWidget);
+    expect(inDock('Home'), findsNothing);
+    // The pill is as wide as its four destinations, and centered.
+    final pill = tester.getRect(
+      find.descendant(
+        of: find.byType(RiungDock),
+        matching: find.byType(BackdropFilter),
+      ),
+    );
+    expect(pill.width, 4 * 72 + 8);
+    expect(pill.center.dx, 200);
   });
 
   testWidgets('navigation on top leaves the bottom free for the host app', (
@@ -290,7 +357,7 @@ void main() {
       ),
     );
 
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(RiungDock), findsNothing);
     expect(find.byType(ChoiceChip), findsNWidgets(4));
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Announcements'));
@@ -330,14 +397,14 @@ void main() {
     );
     expect(find.text('Sign in to see this community.'), findsOneWidget);
     // The navigation and the logo stay usable.
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(RiungDock), findsOneWidget);
     expect(find.bySemanticsLabel('About Riung'), findsOneWidget);
 
     await tester.tap(find.text('Sign in'));
     expect(signIns, 1);
 
     // The invitation is on every tab.
-    await tester.tap(find.text('Members'));
+    await tester.tap(find.byTooltip('Members'));
     await tester.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
 
@@ -388,7 +455,7 @@ void main() {
     );
 
     backend.failWith = null;
-    await tester.tap(find.text('Members'));
+    await tester.tap(find.byTooltip('Members'));
     await tester.pumpAndSettle();
     backend.failWith = 503;
     await tester.fling(find.text('Member 1'), const Offset(0, 400), 1000);
@@ -396,7 +463,7 @@ void main() {
     expect(find.text('Member 1'), findsOneWidget);
   });
 
-  testWidgets('a member row shows name, roles as labels and join date', (
+  testWidgets('a member row shows the name, then roles or the join date', (
     tester,
   ) async {
     final backend = FakeBackend()
@@ -406,16 +473,16 @@ void main() {
           'roles': ['Ketua', 'Bendahara'],
           'joined_at': '2026-10-20T03:00:00Z',
         },
-        memberJson(2),
+        {...memberJson(2), 'joined_at': '2026-10-20T03:00:00Z'},
+        memberJson(3),
       ];
 
     await pumpScreen(tester, RiungMemberList(client: backend.client));
 
-    expect(find.text('Ketua'), findsOneWidget);
-    expect(find.text('Bendahara'), findsOneWidget);
+    expect(find.text('Ketua, Bendahara'), findsOneWidget);
     expect(find.text('Joined 20 Oct 2026'), findsOneWidget);
     // A member without roles or join date is a name alone, not an empty line.
-    expect(find.text('Member 2'), findsOneWidget);
+    expect(find.text('Member 3'), findsOneWidget);
     expect(find.textContaining('Joined'), findsOneWidget);
   });
 
@@ -467,7 +534,7 @@ void main() {
 
     await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
-    expect(find.byIcon(Icons.broken_image_outlined), findsNWidgets(2));
+    expect(hugeIcon(HugeIcons.strokeRoundedImage01), findsNWidgets(2));
     expect(find.bySemanticsLabel('Cover Alumni Durisawo'), findsOneWidget);
     expect(find.text('Reuni akbar'), findsOneWidget);
   });
@@ -560,15 +627,15 @@ void main() {
           theme: ThemeData(brightness: brightness),
           textScale: 2,
         );
-        await tester.tap(find.byIcon(Icons.event_outlined));
+        await tester.tap(hugeIcon(HugeIcons.strokeRoundedCalendar03));
         await tester.pumpAndSettle();
         expect(find.text('Canceled'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.group_outlined));
+        await tester.tap(hugeIcon(HugeIcons.strokeRoundedUserGroup));
         await tester.pumpAndSettle();
         expect(find.text('I'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.campaign_outlined));
+        await tester.tap(hugeIcon(HugeIcons.strokeRoundedMegaphone01));
         await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.push_pin_outlined));
+        await tester.tap(find.text('Pinned'));
         await tester.pumpAndSettle();
         expect(find.byType(RiungAnnouncementDetail), findsOneWidget);
 
@@ -597,13 +664,13 @@ void main() {
 
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
-      expect(find.text('Alumni Durisawo'), findsNWidgets(2));
+      expect(find.text('Alumni Durisawo'), findsOneWidget);
       expect(find.text('Posts'), findsOneWidget);
       expect(find.text('Post pin'), findsOneWidget);
       // A row is one node for a screen reader, numbers in words.
       expect(
         find.bySemanticsLabel(
-          RegExp(r'Pinned[\s\S]*4 reactions[\s\S]*2 replies'),
+          RegExp(r'Post pin[\s\S]*4 reactions[\s\S]*2 replies'),
         ),
         findsOneWidget,
       );
@@ -620,9 +687,7 @@ void main() {
       );
     });
 
-    testWidgets('a post opens with its numbers and the way to the replies', (
-      tester,
-    ) async {
+    testWidgets('a post opens whole, with its numbers', (tester) async {
       final backend = feedBackend()
         ..posts = [
           {...postJson('p1'), 'url': 'https://riung.app/s/alumni-durisawo'},
@@ -640,9 +705,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Post'), findsOneWidget);
-      expect(find.text(RiungStrings.en.repliesHint), findsOneWidget);
-      await tester.tap(find.text('Open in Riung'));
-      expect(opened, ['https://riung.app/s/alumni-durisawo']);
+      expect(find.bySemanticsLabel(RegExp('2 replies')), findsOneWidget);
+      // The post is read here; nothing sends the user to Riung.
+      expect(find.text('Open in Riung'), findsNothing);
+      expect(opened, isEmpty);
     });
 
     testWidgets('an open feed without posts says so, and shows no events', (
@@ -653,7 +719,7 @@ void main() {
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
       expect(find.text('No posts yet.'), findsOneWidget);
-      expect(find.text('Alumni Durisawo'), findsNWidgets(2));
+      expect(find.text('Alumni Durisawo'), findsOneWidget);
       expect(find.text('Upcoming events'), findsNothing);
     });
 
@@ -726,8 +792,8 @@ void main() {
 
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
-      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
-      expect(find.text('+1'), findsOneWidget);
+      // Several images sit side by side to swipe through.
+      expect(hugeIcon(HugeIcons.strokeRoundedImage01), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });
 
@@ -770,13 +836,13 @@ void main() {
       final backend = fullBackend()..member = true;
 
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
-      await tester.tap(find.text('Members'));
+      await tester.tap(find.byTooltip('Members'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Events'));
+      await tester.tap(find.byTooltip('Events'));
       await tester.pumpAndSettle();
 
       expect(find.text('You have not joined yet'), findsNothing);
-      expect(navigationBar(tester).destinations, hasLength(4));
+      expect(dock(tester).items, hasLength(4));
       // Once for the screen, not once per tab.
       expect(
         backend.requests.where((r) => r.url.path.endsWith('/membership')),
@@ -795,12 +861,12 @@ void main() {
         RiungSpaceScreen(client: backend.client, onOpenLink: opened.add),
       );
 
-      expect(find.text('Alumni Durisawo'), findsNWidgets(2));
+      expect(find.text('Alumni Durisawo'), findsOneWidget);
       expect(find.text('Ikatan alumni.'), findsOneWidget);
       expect(find.text('You have not joined yet'), findsOneWidget);
       expect(find.text(RiungStrings.en.notJoined), findsOneWidget);
       // No menu, and nothing of the tabs is loaded.
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(RiungDock), findsNothing);
       expect(find.text('Upcoming events'), findsNothing);
       expect(
         backend.requests.map((r) => r.url.path.split('/').last),
@@ -816,14 +882,14 @@ void main() {
     ) async {
       final backend = fullBackend()..member = false;
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(RiungDock), findsNothing);
 
       backend.member = true;
       await tester.tap(find.text('Check again'));
       await tester.pumpAndSettle();
 
       expect(find.text('You have not joined yet'), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(RiungDock), findsOneWidget);
       expect(find.text('Reuni akbar'), findsOneWidget);
     });
 
@@ -841,7 +907,7 @@ void main() {
       );
 
       expect(find.text('You have not joined yet'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(RiungDock), findsOneWidget);
       expect(find.text('Reuni akbar'), findsOneWidget);
     });
 
@@ -851,7 +917,7 @@ void main() {
       await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
       expect(find.text('You have not joined yet'), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(RiungDock), findsOneWidget);
       expect(find.text('Reuni akbar'), findsOneWidget);
     });
 
@@ -866,7 +932,7 @@ void main() {
         await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
 
         expect(find.text('You have not joined yet'), findsNothing);
-        expect(find.byType(NavigationBar), findsOneWidget);
+        expect(find.byType(RiungDock), findsOneWidget);
         expect(find.text('Reuni akbar'), findsOneWidget);
       });
     }
@@ -882,7 +948,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('You have not joined yet'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(RiungDock), findsNothing);
     });
 
     testWidgets('the invitation fits a narrow screen with large text', (

@@ -4,7 +4,6 @@ import '../client.dart';
 import '../markdown.dart';
 import '../models.dart';
 import '../strings.dart';
-import 'about.dart';
 import 'common.dart';
 
 /// Calls [onAnnouncementTap] when given, else opens [RiungAnnouncementDetail].
@@ -39,22 +38,62 @@ class AnnouncementTile extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    title: Text(
-      announcement.title,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    ),
-    subtitle: Text(
-      markdownToPlain(announcement.body).replaceAll(RegExp(r'\s+'), ' '),
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-    ),
-    trailing: announcement.pinned
-        ? Icon(Icons.push_pin_outlined, semanticLabel: strings.pinned)
-        : null,
-    onTap: onTap,
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 12,
+          children: [
+            CalendarTile(
+              date: announcement.publishedAt ?? announcement.updatedAt,
+              strings: strings,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (announcement.pinned) ...[
+                    Badge(
+                      label: Text(strings.pinned),
+                      backgroundColor: scheme.tertiary.withValues(alpha: .1),
+                      textColor: scheme.tertiary,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    announcement.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  // One line keeps the list easy to scan; the announcement
+                  // screen shows the whole text.
+                  Text(
+                    markdownToPlain(announcement.body)
+                        .replaceAll(RegExp(r'\s+'), ' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Every announcement of the space, pinned first.
@@ -149,8 +188,6 @@ class RiungAnnouncementDetail extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             MarkdownText(announcement.body, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 16),
-            OpenInRiung(strings: s, uri: riungLink(announcement.url)),
           ],
         ),
       ),

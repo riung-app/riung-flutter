@@ -208,8 +208,8 @@ class RiungEvent {
 
 /// A public post of the feed of the space.
 ///
-/// There is no account ID, avatar or contact of the author, and no replies:
-/// only their number.
+/// There is no account ID, avatar or contact of the author. The replies are
+/// read apart: [RiungReply].
 class RiungPost {
   const RiungPost({
     required this.id,
@@ -220,6 +220,7 @@ class RiungPost {
     required this.imageUrls,
     required this.reactionCount,
     required this.replyCount,
+    this.reacted = false,
     this.category,
     this.url,
   });
@@ -237,6 +238,7 @@ class RiungPost {
     ],
     reactionCount: json['reaction_count'] as int,
     replyCount: json['reply_count'] as int,
+    reacted: json['reacted'] == true,
     url: json['url'] as String?,
   );
 
@@ -257,9 +259,71 @@ class RiungPost {
   final int reactionCount;
   final int replyCount;
 
+  /// Whether the user of your app reacted. Always false when your backend
+  /// does not serve the member actions.
+  final bool reacted;
+
   /// The "Open in Riung" link. A post has no page of its own, so this is the
   /// link of the space. Null as for the space.
   final String? url;
+}
+
+/// A published reply to a post. Display name of the author only.
+class RiungReply {
+  const RiungReply({
+    required this.id,
+    required this.body,
+    required this.authorName,
+    required this.createdAt,
+    this.parentId,
+  });
+
+  factory RiungReply.fromJson(Map<String, dynamic> json) => RiungReply(
+    id: json['id'] as String,
+    parentId: json['parent_id'] as String?,
+    body: json['body'] as String,
+    authorName: json['author_name'] as String,
+    createdAt: _date(json['created_at']),
+  );
+
+  final String id;
+
+  /// Set on a reply to another reply.
+  final String? parentId;
+
+  /// Plain text.
+  final String body;
+  final String authorName;
+  final DateTime createdAt;
+}
+
+/// The answer to a post or reply the user wrote.
+class RiungReceipt {
+  const RiungReceipt({required this.id, required this.pendingReview});
+
+  factory RiungReceipt.fromJson(Map<String, dynamic> json) => RiungReceipt(
+    id: json['id'] as String,
+    pendingReview: json['status'] == 'pending_review',
+  );
+
+  final String id;
+
+  /// True in a space that reviews first: the item is in no list until a
+  /// manager approves it.
+  final bool pendingReview;
+}
+
+/// A post after the user reacted or took the reaction back.
+class RiungReaction {
+  const RiungReaction({required this.reacted, required this.reactionCount});
+
+  factory RiungReaction.fromJson(Map<String, dynamic> json) => RiungReaction(
+    reacted: json['reacted'] as bool,
+    reactionCount: json['reaction_count'] as int,
+  );
+
+  final bool reacted;
+  final int reactionCount;
 }
 
 class RiungAnnouncement {

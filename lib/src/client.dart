@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 
@@ -33,6 +34,32 @@ class RiungUnavailableException extends RiungException {
   final Duration? retryAfter;
 }
 
+/// Why Riung refused an action of the user.
+enum RiungRefusal {
+  /// The user is not a member of the space.
+  notMember,
+
+  /// The space does not let this member do it.
+  notAllowed,
+
+  /// Joining: no Riung account uses the email of the user.
+  noAccount,
+
+  /// Joining: the space takes members by application or invitation, or is
+  /// full.
+  joinNotOpen,
+
+  /// The text was refused by content screening.
+  contentRejected,
+}
+
+/// An action of the user that Riung refused, for a reason to tell the user.
+class RiungRefusedException extends RiungException {
+  const RiungRefusedException(super.message, this.reason);
+
+  final RiungRefusal reason;
+}
+
 /// Any other failure: another status, or a body that is not what was expected.
 class RiungRequestException extends RiungException {
   const RiungRequestException(
@@ -47,7 +74,7 @@ class RiungRequestException extends RiungException {
   final String? code;
 }
 
-/// Reads a Riung space through YOUR backend.
+/// Reads a Riung space, and acts in it as the user, through YOUR backend.
 ///
 /// [baseUrl] is where your backend mounts the Riung routes, for example
 /// `https://api.partner.example/riung`. There is no Riung address and no API
@@ -111,6 +138,72 @@ class RiungClient {
   Future<RiungPost> getPost(String postId) =>
       _get('/posts/${Uri.encodeComponent(postId)}', RiungPost.fromJson);
 
+  /// Published replies of a post, oldest first.
+  Future<RiungPage<RiungReply>> listReplies(
+    String postId, {
+    int limit = 20,
+    int offset = 0,
+  }) => _list(
+    '/posts/${Uri.encodeComponent(postId)}/replies',
+    limit,
+    offset,
+    RiungReply.fromJson,
+  );
+
+  // The methods below act as the user of your app. They need a backend that
+  // serves the member actions (riung.WithMemberActions in riung-go). Your
+  // backend knows who the user is from the session token; no email and no
+  // name is sent from here. They throw [RiungRefusedException] when Riung
+  // says no for a reason the user can act on.
+
+  /// Publishes a post in the feed of the space. [requestId] makes a retry
+  /// safe: the same id never publishes twice. See [newRequestId].
+  Future<RiungReceipt> createPost(String body, {String? requestId}) => _send(
+    'POST',
+    '/posts',
+    RiungReceipt.fromJson,
+    payload: {'body': body, 'request_id': ?requestId},
+  );
+
+  /// Replies to a post.
+  Future<RiungReceipt> createReply(
+    String postId,
+    String body, {
+    String? requestId,
+  }) => _send(
+    'POST',
+    '/posts/${Uri.encodeComponent(postId)}/replies',
+    RiungReceipt.fromJson,
+    payload: {'body': body, 'request_id': ?requestId},
+  );
+
+  /// Reacts to a post, or takes the reaction back.
+  Future<RiungReaction> setReaction(String postId, {required bool reacted}) =>
+      _send(
+        'PUT',
+        '/posts/${Uri.encodeComponent(postId)}/reaction',
+        RiungReaction.fromJson,
+        payload: {'reacted': reacted},
+      );
+
+  /// Joins the space with the Riung account of the user. Never creates an
+  /// account.
+  Future<RiungMembership> join() =>
+      _send('POST', '/join', RiungMembership.fromJson, payload: const {});
+
+  /// A random UUID for `requestId`.
+  static String newRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = [
+      for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0'),
+    ].join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
   /// Closes the HTTP client. Call it when the client is no longer needed.
   void close() => _http.close();
 
@@ -127,17 +220,26 @@ class RiungClient {
   Future<T> _get<T>(
     String path,
     T Function(Map<String, dynamic> json) fromJson,
-  ) async {
+  ) => _send('GET', path, fromJson);
+
+  Future<T> _send<T>(
+    String method,
+    String path,
+    T Function(Map<String, dynamic> json) fromJson, {
+    Map<String, Object?>? payload,
+  }) async {
     final token = await tokenProvider();
-    final response = await _http
-        .get(
-          Uri.parse('$_baseUrl$path'),
-          headers: {
-            'Accept': 'application/json',
-            if (token != null) 'Authorization': 'Bearer $token',
-          },
-        )
-        .timeout(const Duration(seconds: 30));
+    final uri = Uri.parse('$_baseUrl$path');
+    final headers = {
+      'Accept': 'application/json',
+      if (payload != null) 'Content-Type': 'application/json',
+      if (token != null) 'Authorization': 'Bearer $token',
+    };
+    final response = await switch (method) {
+      'POST' => _http.post(uri, headers: headers, body: jsonEncode(payload)),
+      'PUT' => _http.put(uri, headers: headers, body: jsonEncode(payload)),
+      _ => _http.get(uri, headers: headers),
+    }.timeout(const Duration(seconds: 30));
 
     Object? body;
     try {
@@ -155,6 +257,15 @@ class RiungClient {
       final message = error?['message'] is String
           ? error!['message'] as String
           : 'HTTP $status';
+      final refusal = switch (code) {
+        'NOT_A_MEMBER' => RiungRefusal.notMember,
+        'FORBIDDEN' => RiungRefusal.notAllowed,
+        'ACCOUNT_NOT_FOUND' => RiungRefusal.noAccount,
+        'JOIN_NOT_OPEN' => RiungRefusal.joinNotOpen,
+        'CONTENT_REJECTED' => RiungRefusal.contentRejected,
+        _ => null,
+      };
+      if (refusal != null) throw RiungRefusedException(message, refusal);
       throw switch (status) {
         401 => RiungSignInRequiredException(message),
         404 => RiungNotFoundException(message),

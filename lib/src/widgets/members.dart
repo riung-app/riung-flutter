@@ -14,12 +14,24 @@ class MemberTile extends StatelessWidget {
   final RiungMember member;
   final RiungStrings strings;
 
+  // Up to three role names; the rest collapse into a count.
+  static String _roles(List<String> names) => names.length <= 3
+      ? names.join(', ')
+      : '${names.take(3).join(', ')}, ... (${names.length - 3}+)';
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final detail = member.roles.isNotEmpty
+        ? _roles(member.roles)
+        : switch (member.joinedAt) {
+            final joinedAt? =>
+              '${strings.joined} ${formatDate(strings, joinedAt)}',
+            null => null,
+          };
     return MergeSemantics(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
         child: Row(
           spacing: 12,
           children: [
@@ -27,23 +39,21 @@ class MemberTile extends StatelessWidget {
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
+                spacing: 2,
                 children: [
                   Text(
                     member.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (member.roles.isNotEmpty)
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [for (final role in member.roles) Pill(role)],
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
-                  if (member.joinedAt case final joinedAt?)
+                  ),
+                  if (detail != null)
                     Text(
-                      '${strings.joined} ${formatDate(strings, joinedAt)}',
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),

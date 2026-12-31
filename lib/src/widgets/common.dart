@@ -2,7 +2,10 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 
 import '../client.dart';
 import '../models.dart';
@@ -26,6 +29,8 @@ class RiungActions extends InheritedWidget {
     super.key,
     this.onOpenLink,
     this.onSignIn,
+    this.memberActions = false,
+    this.memberName,
     required super.child,
   });
 
@@ -43,13 +48,30 @@ class RiungActions extends InheritedWidget {
   /// retry button only.
   final VoidCallback? onSignIn;
 
+  /// Lets the user react to posts and reply to them from your app. Set it
+  /// only when your backend serves the member actions
+  /// (`riung.WithMemberActions()` in riung-go) and the user is a member.
+  final bool memberActions;
+
+  /// Name of the user in the space, shown beside what they write.
+  /// `RiungSpaceScreen` fills it from `/membership`.
+  final String? memberName;
+
   static RiungActions? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<RiungActions>();
 
   @override
   bool updateShouldNotify(RiungActions old) =>
-      onOpenLink != old.onOpenLink || onSignIn != old.onSignIn;
+      onOpenLink != old.onOpenLink ||
+      onSignIn != old.onSignIn ||
+      memberActions != old.memberActions ||
+      memberName != old.memberName;
 }
+
+/// Whether the user can react and reply here. See
+/// [RiungActions.memberActions].
+bool canAct(BuildContext context) =>
+    RiungActions.maybeOf(context)?.memberActions ?? false;
 
 /// The "Open in Riung" link of the space, for the "What is Riung?" sheet of
 /// every screen below. Not exported.
@@ -77,6 +99,8 @@ void pushScreen(BuildContext context, Widget screen) {
         child: RiungActions(
           onOpenLink: actions?.onOpenLink,
           onSignIn: actions?.onSignIn,
+          memberActions: actions?.memberActions ?? false,
+          memberName: actions?.memberName,
           child: screen,
         ),
       ),
@@ -85,6 +109,13 @@ void pushScreen(BuildContext context, Widget screen) {
 }
 
 String errorText(RiungStrings strings, Object? error) => switch (error) {
+  RiungRefusedException(:final reason) => switch (reason) {
+    RiungRefusal.notMember => strings.joinFirst,
+    RiungRefusal.notAllowed => strings.notAllowed,
+    RiungRefusal.noAccount => strings.joinNoAccount,
+    RiungRefusal.joinNotOpen => strings.joinNotOpen,
+    RiungRefusal.contentRejected => strings.contentRejected,
+  },
   RiungSignInRequiredException() => strings.signInRequired,
   RiungNotFoundException() => strings.notFound,
   RiungUnavailableException() => strings.tryAgainLater,
@@ -92,6 +123,22 @@ String errorText(RiungStrings strings, Object? error) => switch (error) {
   RiungRequestException() => strings.notAvailable,
   _ => strings.loadFailed,
 };
+
+/// What to tell the user when an action of theirs failed.
+String actionErrorText(RiungStrings strings, Object? error) => switch (error) {
+  RiungRefusedException() ||
+  RiungSignInRequiredException() ||
+  RiungUnavailableException() => errorText(strings, error),
+  _ => strings.actionFailed,
+};
+
+/// A short message at the bottom of the screen.
+void showNotice(BuildContext context, String text) =>
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+      );
 
 /// Date in the device's local time, in the language of [strings].
 String formatDate(RiungStrings strings, DateTime utc) {
@@ -119,6 +166,10 @@ String formatEventTime(RiungStrings strings, RiungEvent event) {
       : '${formatDate(strings, event.endsAt)}, ${_formatTime(event.endsAt)}';
   return '$from – $to';
 }
+
+/// The hours of an event in local time: `15:20 – 17:20`.
+String formatEventHours(RiungEvent event) =>
+    '${_formatTime(event.startsAt)} – ${_formatTime(event.endsAt)}';
 
 String initialOf(String name) {
   final trimmed = name.trim();
@@ -172,7 +223,10 @@ class RiungAppBar extends StatelessWidget implements PreferredSizeWidget {
                       // The 44 px circle keeps a 48 px touch area.
                       tapTargetSize: MaterialTapTargetSize.padded,
                     ),
-                    icon: const Icon(Icons.arrow_back, size: 20),
+                    icon: const RiungIcon(
+                      HugeIcons.strokeRoundedArrowLeft02,
+                      size: 20,
+                    ),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ),
@@ -193,6 +247,185 @@ class RiungAppBar extends StatelessWidget implements PreferredSizeWidget {
       ],
     );
   }
+}
+
+/// The look of the Riung app, in light or dark after the theme of the host
+/// app. Every screen of this package sits under one. The font stays the one
+/// of the host app.
+class RiungTheme extends StatelessWidget {
+  const RiungTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final host = Theme.of(context);
+    final dark = host.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF5F5F5) : const Color(0xFF0F172A);
+    final onInk = dark ? const Color(0xFF0A0A0A) : Colors.white;
+    final muted = dark ? const Color(0xFFA3A3A3) : const Color(0xFF64748B);
+    final surface = dark ? const Color(0xFF000000) : Colors.white;
+    final soft = dark ? const Color(0xFF1F1F1F) : const Color(0xFFF1F5F9);
+    final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFCBD5E1);
+    final scheme = ColorScheme(
+      brightness: host.brightness,
+      // Actions are ink; the blue of the Riung logo is the accent.
+      primary: ink,
+      onPrimary: onInk,
+      secondary: ink,
+      onSecondary: onInk,
+      secondaryContainer: soft,
+      onSecondaryContainer: ink,
+      tertiary: dark ? const Color(0xFF7FA2F5) : const Color(0xFF0048FF),
+      onTertiary: Colors.white,
+      error: host.colorScheme.error,
+      onError: host.colorScheme.onError,
+      surface: surface,
+      onSurface: ink,
+      onSurfaceVariant: muted,
+      outline: border,
+      outlineVariant: border,
+      surfaceContainerHighest: soft,
+    );
+    const label = TextStyle(fontWeight: FontWeight.w600);
+    return Theme(
+      data: host.copyWith(
+        colorScheme: scheme,
+        scaffoldBackgroundColor: surface,
+        textTheme: host.textTheme.apply(bodyColor: ink, displayColor: ink),
+        iconTheme: IconThemeData(color: ink),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: ink,
+            foregroundColor: onInk,
+            shape: const StadiumBorder(),
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            textStyle: label,
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: ink,
+            shape: const StadiumBorder(),
+            textStyle: label,
+          ),
+        ),
+        progressIndicatorTheme: ProgressIndicatorThemeData(color: ink),
+        bottomSheetTheme: BottomSheetThemeData(
+          backgroundColor: surface,
+          surfaceTintColor: Colors.transparent,
+        ),
+        dividerTheme: DividerThemeData(color: soft),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The one way this package draws an icon: a HugeIcons line icon, at the line
+/// weight of the Riung app.
+class RiungIcon extends StatelessWidget {
+  const RiungIcon(
+    this.icon, {
+    super.key,
+    this.size = 24,
+    this.color,
+    this.strokeWidth = 1.5,
+    this.semanticLabel,
+  });
+
+  final List<List<dynamic>> icon;
+  final double size;
+
+  /// Defaults to the color of the icon theme around it, as a Material icon.
+  final Color? color;
+  final double strokeWidth;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: semanticLabel,
+    child: ExcludeSemantics(
+      child: HugeIcon(
+        icon: icon,
+        size: size,
+        color:
+            color ??
+            IconTheme.of(context).color ??
+            Theme.of(context).colorScheme.onSurface,
+        strokeWidth: strokeWidth * .8,
+      ),
+    ),
+  );
+}
+
+/// The glass of the Riung app: a blurred backdrop under a translucent
+/// surface, for a control that floats over a cover.
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: scheme.surface.withValues(alpha: dark ? .7 : .6),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: Colors.white.withValues(alpha: dark ? .1 : .84),
+              ),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+// ponytail: one fixed composition in the colors of the Riung logo. The Riung
+// app draws seeded art per space; port its painter if spaces must differ.
+class CoverArt extends CustomPainter {
+  const CoverArt();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final unit = size.height;
+    canvas.clipRect(Offset.zero & size);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = const Color(0xFF0048FF),
+    );
+    canvas.drawCircle(
+      Offset(size.width - unit * .25, unit * .95),
+      unit * .62,
+      Paint()..color = const Color(0xFF7FA2F5),
+    );
+    canvas.drawCircle(
+      Offset(size.width - unit * .25, unit * .95),
+      unit * .9,
+      Paint()
+        ..color = Colors.white.withValues(alpha: .22)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = unit * .04,
+    );
+    canvas.drawCircle(
+      Offset(size.width - unit * .78, unit * .3),
+      unit * .09,
+      Paint()..color = const Color(0xFFFFD34A),
+    );
+  }
+
+  @override
+  bool shouldRepaint(CoverArt old) => false;
 }
 
 /// Keeps content readable on a tablet.
@@ -219,9 +452,11 @@ class RiungScreen extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: showAppBar ? RiungAppBar(title: title, strings: strings) : null,
-    body: SafeArea(child: contentWidth(child)),
+  Widget build(BuildContext context) => RiungTheme(
+    child: Scaffold(
+      appBar: showAppBar ? RiungAppBar(title: title, strings: strings) : null,
+      body: SafeArea(child: contentWidth(child)),
+    ),
   );
 }
 
@@ -420,10 +655,100 @@ class RowDivider extends StatelessWidget {
   Widget build(BuildContext context) => Divider(
     height: 1,
     thickness: 1,
-    indent: 16,
-    endIndent: 16,
+    indent: 20,
+    endIndent: 20,
     color: softFill(Theme.of(context).colorScheme),
   );
+}
+
+/// A date as a small calendar page: the month on a dark band, the day, and
+/// the year.
+class CalendarTile extends StatelessWidget {
+  const CalendarTile({
+    super.key,
+    required this.date,
+    required this.strings,
+    this.size = 52,
+    this.year = true,
+  });
+
+  final DateTime date;
+  final RiungStrings strings;
+  final double size;
+
+  /// False where the full date stands beside the tile.
+  final bool year;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final local = date.toLocal();
+    return Semantics(
+      label: formatDate(strings, date),
+      excludeSemantics: true,
+      child: SizedBox.square(
+        dimension: size,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ColoredBox(
+            color: softFill(scheme),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ColoredBox(
+                  color: scheme.onSurface,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(
+                      strings.months[local.month - 1].toUpperCase(),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        letterSpacing: 1.2,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.surface,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${local.day}',
+                        textScaler: TextScaler.noScaling,
+                        style: TextStyle(
+                          fontSize: 16,
+                          height: 1,
+                          fontWeight: FontWeight.w700,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      if (year) const SizedBox(height: 2),
+                      if (year)
+                        Text(
+                          '${local.year}',
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            height: 1,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A list that loads 20 rows, then the next page near its end until `total`
@@ -530,8 +855,12 @@ class _PagedListState<T> extends State<PagedList<T>> {
     } else {
       child = ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        // A header brings its own space at the top.
-        padding: EdgeInsets.only(top: _lead == 0 ? 8 : 0, bottom: 8),
+        // A header brings its own space at the top. The bottom keeps clear
+        // of a floating menu, which the space screen reports as padding.
+        padding: EdgeInsets.only(
+          top: _lead == 0 ? 8 : 0,
+          bottom: 8 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: _lead + _items.length + (_hasMore || _error != null ? 1 : 0),
         itemBuilder: (context, index) {
           if (index < _lead) return widget.header!;
@@ -583,8 +912,8 @@ class NetImage extends StatelessWidget {
           label: label,
           image: true,
           child: Center(
-            child: Icon(
-              Icons.broken_image_outlined,
+            child: RiungIcon(
+              HugeIcons.strokeRoundedImage01,
               color: scheme.onSurfaceVariant,
             ),
           ),

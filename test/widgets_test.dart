@@ -50,6 +50,9 @@ void main() {
   testWidgets('showMembers false leaves the member section out', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final backend = FakeBackend()..members = [memberJson(1)];
 
     await pumpScreen(
@@ -200,7 +203,44 @@ void main() {
     await tester.tap(find.text('Futsal'));
     await tester.pumpAndSettle();
     expect(find.byType(RiungEventDetail), findsOneWidget);
-    expect(find.text('Canceled'), findsOneWidget);
+    expect(find.text('CANCELED'), findsOneWidget);
+  });
+
+  testWidgets('an event is laid out like an event of the Riung app', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..events = [
+        {
+          ...eventJson('e1', startsAt: soon, title: 'Reuni'),
+          'summary': 'Short',
+          'description': 'The whole text.',
+        },
+        {...eventJson('e2', startsAt: soon), 'location_type': 'spaceship'},
+      ];
+
+    await pumpScreen(
+      tester,
+      RiungEventDetail(client: backend.client, eventId: 'e1'),
+    );
+    expect(find.text('UPCOMING'), findsOneWidget);
+    expect(find.text('In person'), findsOneWidget);
+    expect(find.text('About'), findsOneWidget);
+    // The description stands alone; the summary is its stand-in.
+    expect(find.text('The whole text.'), findsOneWidget);
+    expect(find.text('Short'), findsNothing);
+    // No white bar: the logo floats, and nothing sends the user to Riung.
+    expect(find.byType(AppBar), findsNothing);
+    expect(find.bySemanticsLabel('About Riung'), findsOneWidget);
+    expect(find.text('Open in Riung'), findsNothing);
+
+    // An unknown format shows no badge; an event without text says so.
+    await pumpScreen(
+      tester,
+      RiungEventDetail(client: backend.client, eventId: 'e2'),
+    );
+    expect(find.text('In person'), findsNothing);
+    expect(find.text('No description yet.'), findsOneWidget);
   });
 
   testWidgets('event time is shown in local time with the date', (

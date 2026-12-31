@@ -1,6 +1,7 @@
 // The Riung logo of the header, the "What is Riung?" sheet it opens, and the
 // "Open in Riung" action.
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter/services.dart';
 
 import '../strings.dart';
@@ -82,10 +83,12 @@ Future<void> showAboutRiung(BuildContext context, RiungStrings strings) {
     isScrollControlled: true,
     useSafeArea: true,
     // The sheet lives outside the screen, so the actions are handed over.
-    builder: (_) => RiungActions(
-      onOpenLink: actions?.onOpenLink,
-      onSignIn: actions?.onSignIn,
-      child: _AboutSheet(strings: strings, spaceUrl: spaceUrl),
+    builder: (_) => RiungTheme(
+      child: RiungActions(
+        onOpenLink: actions?.onOpenLink,
+        onSignIn: actions?.onSignIn,
+        child: _AboutSheet(strings: strings, spaceUrl: spaceUrl),
+      ),
     ),
   );
 }
@@ -151,10 +154,16 @@ class _AboutSheet extends StatelessWidget {
 /// app. Without, it shows the address and a button that copies it, so there
 /// is never a button that does nothing.
 class OpenInRiung extends StatefulWidget {
-  const OpenInRiung({super.key, required this.strings, required this.uri});
+  const OpenInRiung({
+    super.key,
+    required this.strings,
+    required this.uri,
+    this.alignment = AlignmentDirectional.centerStart,
+  });
 
   final RiungStrings strings;
   final Uri uri;
+  final AlignmentGeometry alignment;
 
   @override
   State<OpenInRiung> createState() => _OpenInRiungState();
@@ -174,10 +183,10 @@ class _OpenInRiungState extends State<OpenInRiung> {
     final onOpenLink = RiungActions.maybeOf(context)?.onOpenLink;
     if (onOpenLink != null) {
       return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: FilledButton.tonalIcon(
+        alignment: widget.alignment,
+        child: FilledButton.icon(
           onPressed: () => onOpenLink(widget.uri),
-          icon: const Icon(Icons.open_in_new, size: 18),
+          icon: const RiungIcon(HugeIcons.strokeRoundedLinkSquare02, size: 18),
           label: Text(s.openInRiung),
         ),
       );
@@ -190,6 +199,9 @@ class _OpenInRiungState extends State<OpenInRiung> {
     );
     // Wraps on a narrow screen with large text.
     return Wrap(
+      alignment: widget.alignment == AlignmentDirectional.centerStart
+          ? WrapAlignment.start
+          : WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
@@ -197,13 +209,18 @@ class _OpenInRiungState extends State<OpenInRiung> {
           address,
           maxLines: 1,
           style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.primary,
+            color: theme.colorScheme.tertiary,
             fontWeight: FontWeight.w600,
           ),
         ),
         TextButton.icon(
           onPressed: _copy,
-          icon: Icon(_copied ? Icons.check : Icons.copy, size: 18),
+          icon: RiungIcon(
+            _copied
+                ? HugeIcons.strokeRoundedTick02
+                : HugeIcons.strokeRoundedCopy01,
+            size: 18,
+          ),
           label: Text(_copied ? s.linkCopied : s.copyLink),
         ),
       ],

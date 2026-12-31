@@ -41,6 +41,8 @@ class _ExampleAppState extends State<ExampleApp> {
                     builder: (_) => RiungSpaceScreen(
                       client: _client,
                       strings: _strings,
+                      // Join, post, react and reply without leaving the app.
+                      memberActions: true,
                       // Open the address with your own tools, for example
                       // the url_launcher package.
                       onOpenLink: (uri) => debugPrint('open $uri'),
@@ -141,7 +143,7 @@ const _postBodies = [
   'Pengingat: kajian bulanan besok malam selepas Isya di aula utama.',
 ];
 
-final _posts = [
+var _posts = <Map<String, Object?>>[
   for (var i = 0; i < 24; i++)
     {
       'id': 'post-$i',
@@ -155,6 +157,7 @@ final _posts = [
       'images': <Map<String, String>>[],
       'reaction_count': 40 - i,
       'reply_count': i % 6,
+      'reacted': false,
       'url': 'https://riung.app/s/alumni-durisawo',
     },
 ];
@@ -204,6 +207,28 @@ const _space = {
   'url': 'https://riung.app/s/alumni-durisawo',
 };
 
+// Replies written in this run, by post.
+final _replies = <String, List<Map<String, Object?>>>{};
+
+// As many replies as the post counts.
+List<Map<String, Object?>> _sampleReplies(String postId) {
+  final post = _posts.where((row) => row['id'] == postId).firstOrNull;
+  final count =
+      (post?['reply_count'] as int? ?? 0) - (_replies[postId]?.length ?? 0);
+  return [
+    for (var i = 0; i < count; i++)
+      {
+        'id': '$postId-reply-$i',
+        'parent_id': i == 1 ? '$postId-reply-0' : null,
+        'body': ['Aamiin, terima kasih infonya.', 'Insyaallah hadir.'][i % 2],
+        'author_name': ['Nur Hidayah', 'Rizky Pratama'][i % 2],
+        'created_at': _now
+            .subtract(Duration(minutes: 50 - 7 * i))
+            .toIso8601String(),
+      },
+  ];
+}
+
 Future<http.Response> _fakeBackend(http.Request request) async {
   await Future<void>.delayed(const Duration(milliseconds: 400));
   final segments = request.url.pathSegments.skip(1).toList(); // after /riung
@@ -214,7 +239,57 @@ Future<http.Response> _fakeBackend(http.Request request) async {
     'posts': _feedOpen ? _posts : const <Map<String, Object?>>[],
   };
   Object? body;
-  if (segments.length == 1 && segments[0] == 'membership') {
+  if (request.method != 'GET') {
+    // The member actions. A real backend takes who the user is from its own
+    // session, never from the app.
+    final sent = jsonDecode(request.body) as Map<String, dynamic>;
+    final post = segments.length > 1
+        ? _posts.where((row) => row['id'] == segments[1]).firstOrNull
+        : null;
+    switch (segments) {
+      case ['join']:
+        _isMember = true;
+        body = {'member': true, 'membership': _members.first};
+      case ['posts']:
+        _posts = [
+          {
+            'id': 'mine-${_posts.length}',
+            'body': sent['body'],
+            'author_name': _members.first['name'],
+            'category': null,
+            'pinned': false,
+            'published_at': DateTime.now().toUtc().toIso8601String(),
+            'images': <Map<String, String>>[],
+            'reaction_count': 0,
+            'reply_count': 0,
+            'reacted': false,
+          },
+          ..._posts,
+        ];
+        body = {'id': _posts.first['id'], 'status': 'published'};
+      case ['posts', final id, 'replies'] when post != null:
+        (_replies[id] ??= []).add({
+          'id': 'reply-${DateTime.now().microsecondsSinceEpoch}',
+          'parent_id': null,
+          'body': sent['body'],
+          'author_name': _members.first['name'],
+          'created_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        post['reply_count'] = (post['reply_count'] as int) + 1;
+        body = {'id': 'reply', 'status': 'published'};
+      case ['posts', _, 'reaction'] when post != null:
+        final reacted = sent['reacted'] == true;
+        if (reacted != post['reacted']) {
+          post['reacted'] = reacted;
+          post['reaction_count'] =
+              (post['reaction_count'] as int) + (reacted ? 1 : -1);
+        }
+        body = {'reacted': reacted, 'reaction_count': post['reaction_count']};
+    }
+  } else if (segments.length == 3 && segments[0] == 'posts') {
+    final rows = [..._sampleReplies(segments[1]), ...?_replies[segments[1]]];
+    body = {'items': rows, 'total': rows.length, 'limit': 100, 'offset': 0};
+  } else if (segments.length == 1 && segments[0] == 'membership') {
     body = {
       'member': _isMember,
       'membership': _isMember ? _members.first : null,
