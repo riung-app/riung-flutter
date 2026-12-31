@@ -248,6 +248,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
     // Home runs under the status bar, cover first. Every other tab starts
     // below the floating header.
     final top = MediaQuery.paddingOf(context).top;
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final flush = tab == 0 && !onTop;
     final menu = !onTop && !locked;
     final canClose = ModalRoute.of(context)?.canPop ?? false;
@@ -365,7 +366,9 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
                     ],
                   ),
                 ),
-                if (menu)
+                // Not over a keyboard: there the menu would cover what the
+                // user is typing for.
+                if (menu && !typing)
                   Positioned(
                     left: 0,
                     right: 0,

@@ -178,11 +178,24 @@ final _announcements = [
     },
 ];
 
+const _firstNames = [
+  'Siti',
+  'Budi',
+  'Ahmad',
+  'Nur',
+  'Rina',
+  'Fajar',
+  'Dewi',
+  'Hasan',
+  'Laila',
+];
+const _lastNames = ['Aminah', 'Santoso', 'Fauzi', 'Hidayati', 'Wijaya'];
+
 final _members = [
   for (var i = 0; i < 45; i++)
     {
       'id': 'member-$i',
-      'name': 'Anggota ${i + 1}',
+      'name': '${_firstNames[i % 9]} ${_lastNames[i % 5]}',
       'roles': i == 0 ? ['Ketua'] : <String>[],
       'joined_at': i.isEven
           ? _now.subtract(Duration(days: 400 - i)).toIso8601String()

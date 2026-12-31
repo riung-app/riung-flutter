@@ -120,6 +120,12 @@ class _RiungMemberListState extends State<RiungMemberList> {
     if (mounted && query != _query) setState(() => _query = query);
   }
 
+  void _clear() {
+    _field.clear();
+    _search('');
+    setState(() {}); // the clear button goes
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.strings ?? RiungStrings.of(context);
@@ -149,6 +155,9 @@ class _RiungMemberListState extends State<RiungMemberList> {
                   ],
                   textInputAction: TextInputAction.search,
                   textAlignVertical: TextAlignVertical.center,
+                  autocorrect: false,
+                  onTapOutside: (_) =>
+                      FocusManager.instance.primaryFocus?.unfocus(),
                   decoration: InputDecoration(
                     hintText: s.searchMembers,
                     hintStyle: TextStyle(color: scheme.onSurfaceVariant),
@@ -173,10 +182,7 @@ class _RiungMemberListState extends State<RiungMemberList> {
                         ? null
                         : IconButton(
                             tooltip: s.clearSearch,
-                            onPressed: () {
-                              _field.clear();
-                              _search('');
-                            },
+                            onPressed: _clear,
                             icon: const RiungIcon(
                               HugeIcons.strokeRoundedCancel01,
                               size: 18,
@@ -194,17 +200,22 @@ class _RiungMemberListState extends State<RiungMemberList> {
             ),
           ),
           Expanded(
-            // A new search is a new list, from its first page.
             child: PagedList<RiungMember>(
-              key: ValueKey(_query),
+              query: _query,
               load: (limit, offset) => widget.client.listMembers(
                 limit: limit,
                 offset: offset,
                 query: _query,
               ),
-              emptyText: _query.isEmpty
-                  ? s.noMembers
-                  : s.noMembersFound.replaceAll('{query}', _query),
+              emptyText: s.noMembers,
+              // Nothing found is no dead end: one tap lists everyone again.
+              empty: _query.isEmpty
+                  ? null
+                  : StateView(
+                      message: s.noMembersFound.replaceAll('{query}', _query),
+                      actionLabel: s.clearSearch,
+                      onAction: _clear,
+                    ),
               strings: s,
               itemBuilder: (context, member) =>
                   MemberTile(member: member, strings: s),

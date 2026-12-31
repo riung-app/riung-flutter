@@ -763,6 +763,8 @@ class PagedList<T> extends StatefulWidget {
     required this.strings,
     this.header,
     this.onRefresh,
+    this.query,
+    this.empty,
   });
 
   final Future<RiungPage<T>> Function(int limit, int offset) load;
@@ -775,6 +777,14 @@ class PagedList<T> extends StatefulWidget {
 
   /// Runs with a pull to refresh, next to the reload of the first page.
   final Future<void> Function()? onRefresh;
+
+  /// What [load] searches for. When it changes the list loads again from its
+  /// first page: the rows on screen stay, dimmed, until the answer is there,
+  /// so typing never blanks the list.
+  final Object? query;
+
+  /// Shown in place of [emptyText] when there are no rows.
+  final Widget? empty;
 
   @override
   State<PagedList<T>> createState() => _PagedListState<T>();
@@ -791,6 +801,12 @@ class _PagedListState<T> extends State<PagedList<T>> {
   // Raised by a refresh, so the answer of an older request is dropped.
   int _generation = 0;
 
+  // A new query is loading: the rows on screen belong to the old one.
+  bool _searching = false;
+
+  // Raised with the answer to a new query, so its rows start at the top.
+  int _answers = 0;
+
   bool get _hasMore => _total == null || _items.length < _total!;
 
   // Rows the header takes at the start of the list.
@@ -800,6 +816,17 @@ class _PagedListState<T> extends State<PagedList<T>> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(PagedList<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.query != widget.query) {
+      _searching = true;
+      // With no rows to keep, wait on a spinner, not on "nothing found".
+      if (_items.isEmpty) _total = null;
+      _load(reset: true);
+    }
   }
 
   Future<void> _load({bool reset = false}) async {
@@ -815,12 +842,20 @@ class _PagedListState<T> extends State<PagedList<T>> {
         // An empty page ends the list even when `total` says otherwise.
         _total = page.items.isEmpty ? _items.length : page.total;
         _loading = false;
+        if (_searching) _answers++;
+        _searching = false;
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
       setState(() {
         _error = error;
         _loading = false;
+        if (_searching) {
+          // The rows on screen answer another query: an error, not those.
+          _items = [];
+          _total = null;
+          _searching = false;
+        }
       });
     }
   }
@@ -839,6 +874,7 @@ class _PagedListState<T> extends State<PagedList<T>> {
     if (_items.isEmpty) {
       child = CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           if (widget.header case final header?)
             SliverToBoxAdapter(child: header),
@@ -848,13 +884,16 @@ class _PagedListState<T> extends State<PagedList<T>> {
                 ? _errorView()
                 : _total == null
                 ? spinner
-                : StateView(message: widget.emptyText),
+                : widget.empty ?? StateView(message: widget.emptyText),
           ),
         ],
       );
     } else {
       child = ListView.builder(
+        key: ValueKey(_answers),
         physics: const AlwaysScrollableScrollPhysics(),
+        // Scrolling the rows puts a keyboard away.
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         // A header brings its own space at the top. The bottom keeps clear
         // of a floating menu, which the space screen reports as padding.
         padding: EdgeInsets.only(
@@ -886,7 +925,11 @@ class _PagedListState<T> extends State<PagedList<T>> {
     return RefreshIndicator(
       onRefresh: () =>
           Future.wait([_load(reset: true), ?widget.onRefresh?.call()]),
-      child: child,
+      child: AnimatedOpacity(
+        opacity: _searching && _items.isNotEmpty ? .4 : 1,
+        duration: const Duration(milliseconds: 150),
+        child: child,
+      ),
     );
   }
 }

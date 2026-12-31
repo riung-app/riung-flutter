@@ -1,3 +1,15 @@
+## 0.5.2
+
+- Member search no longer blanks the list on every letter: the rows on
+  screen stay, dimmed, until the answer is there, then start at the top.
+- A search that finds nobody says so with a "Clear search" button, in place
+  of a lone line on an empty screen.
+- A search that fails shows the error and a retry, never the rows of the
+  search before it.
+- The floating menu steps aside while a keyboard is open. Scrolling a list,
+  or a tap outside the field, puts the keyboard away.
+- The example lists members with real names, so its search finds someone.
+
 ## 0.5.1
 
 - The member search field has the Riung standard size: 44 high, a full pill.

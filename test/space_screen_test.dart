@@ -505,9 +505,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No member named "zzz".'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Clear search'));
+    // Nothing found is no dead end: the message carries a way back.
+    await tester.tap(find.widgetWithText(FilledButton, 'Clear search'));
     await tester.pumpAndSettle();
     expect(find.text('Member 1'), findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsNothing);
+  });
+
+  testWidgets('a failed search shows the error, not the rows of another', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..members = [for (var i = 1; i <= 3; i++) memberJson(i)];
+    await pumpScreen(tester, RiungMemberList(client: backend.client));
+    expect(find.text('Member 1'), findsOneWidget);
+
+    backend.failWith = 500;
+    await tester.enterText(find.byType(TextField), 'mem');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('Member 1'), findsNothing);
+
+    backend.failWith = null;
+    await tester.tap(find.text(RiungStrings.en.retry));
+    await tester.pumpAndSettle();
+    expect(find.text('Member 1'), findsOneWidget);
+    expect(backend.requests.last.url.query, 'limit=20&offset=0&q=mem');
+  });
+
+  testWidgets('the menu steps aside for a keyboard', (tester) async {
+    await pumpScreen(tester, RiungSpaceScreen(client: fullBackend().client));
+    expect(find.byType(RiungDock), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(find.byType(RiungDock), findsNothing);
   });
 
   testWidgets('a member row shows the name, then roles or the join date', (
