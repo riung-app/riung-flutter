@@ -1,0 +1,195 @@
+// Data shapes of the Riung Open API (`open.yaml`). Field names in JSON are
+// snake_case. All dates are UTC.
+
+DateTime _date(Object? value) => DateTime.parse(value as String).toUtc();
+
+DateTime? _dateOrNull(Object? value) => value == null ? null : _date(value);
+
+/// One page of a list.
+class RiungPage<T> {
+  const RiungPage({
+    required this.items,
+    required this.total,
+    required this.limit,
+    required this.offset,
+  });
+
+  factory RiungPage.fromJson(
+    Map<String, dynamic> json,
+    T Function(Map<String, dynamic> json) itemFromJson,
+  ) => RiungPage(
+    items: [
+      for (final item in json['items'] as List)
+        itemFromJson(item as Map<String, dynamic>),
+    ],
+    total: json['total'] as int,
+    limit: json['limit'] as int,
+    offset: json['offset'] as int,
+  );
+
+  final List<T> items;
+
+  /// Every item that can be read, across all pages.
+  final int total;
+  final int limit;
+  final int offset;
+}
+
+class RiungSpace {
+  const RiungSpace({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.type,
+    required this.verificationStatus,
+    required this.timezone,
+    this.summary,
+    this.description,
+    this.logoUrl,
+    this.coverImageUrl,
+    this.city,
+    this.region,
+    this.countryCode,
+  });
+
+  factory RiungSpace.fromJson(Map<String, dynamic> json) => RiungSpace(
+    id: json['id'] as String,
+    slug: json['slug'] as String,
+    name: json['name'] as String,
+    summary: json['summary'] as String?,
+    description: json['description'] as String?,
+    logoUrl: json['logo_url'] as String?,
+    coverImageUrl: json['cover_image_url'] as String?,
+    type: json['type'] as String,
+    verificationStatus: json['verification_status'] as String,
+    city: json['city'] as String?,
+    region: json['region'] as String?,
+    countryCode: json['country_code'] as String?,
+    timezone: json['timezone'] as String,
+  );
+
+  final String id;
+  final String slug;
+  final String name;
+  final String? summary;
+  final String? description;
+  final String? logoUrl;
+  final String? coverImageUrl;
+  final String type;
+  final String verificationStatus;
+  final String? city;
+  final String? region;
+  final String? countryCode;
+
+  /// IANA name, for example `Asia/Jakarta`.
+  final String timezone;
+}
+
+/// A member of the space. Personal data: no email address or phone number.
+class RiungMember {
+  const RiungMember({
+    required this.id,
+    required this.name,
+    required this.roles,
+    this.joinedAt,
+  });
+
+  factory RiungMember.fromJson(Map<String, dynamic> json) => RiungMember(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    roles: (json['roles'] as List).cast<String>(),
+    joinedAt: _dateOrNull(json['joined_at']),
+  );
+
+  /// Membership ID, stable per member and space.
+  final String id;
+  final String name;
+
+  /// Names of the member's current roles.
+  final List<String> roles;
+  final DateTime? joinedAt;
+}
+
+/// One scheduled occurrence of a space activity.
+class RiungEvent {
+  const RiungEvent({
+    required this.id,
+    required this.seriesId,
+    required this.title,
+    required this.type,
+    required this.visibility,
+    required this.timezone,
+    required this.locationType,
+    required this.startsAt,
+    required this.endsAt,
+    required this.canceled,
+    this.summary,
+    this.description,
+    this.coverImageUrl,
+  });
+
+  factory RiungEvent.fromJson(Map<String, dynamic> json) => RiungEvent(
+    id: json['id'] as String,
+    seriesId: json['series_id'] as String,
+    title: json['title'] as String,
+    summary: json['summary'] as String?,
+    description: json['description'] as String?,
+    type: json['type'] as String,
+    visibility: json['visibility'] as String,
+    timezone: json['timezone'] as String,
+    locationType: json['location_type'] as String,
+    coverImageUrl: json['cover_image_url'] as String?,
+    startsAt: _date(json['starts_at']),
+    endsAt: _date(json['ends_at']),
+    canceled: json['canceled'] as bool,
+  );
+
+  /// Occurrence ID.
+  final String id;
+
+  /// Shared by the occurrences of a recurring activity.
+  final String seriesId;
+  final String title;
+  final String? summary;
+  final String? description;
+  final String type;
+
+  /// `members` or `public`.
+  final String visibility;
+
+  /// IANA name of the time zone the event was planned in.
+  final String timezone;
+  final String locationType;
+  final String? coverImageUrl;
+  final DateTime startsAt;
+  final DateTime endsAt;
+  final bool canceled;
+}
+
+class RiungAnnouncement {
+  const RiungAnnouncement({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.pinned,
+    required this.updatedAt,
+    this.publishedAt,
+  });
+
+  factory RiungAnnouncement.fromJson(Map<String, dynamic> json) =>
+      RiungAnnouncement(
+        id: json['id'] as String,
+        title: json['title'] as String,
+        body: json['body'] as String,
+        pinned: json['pinned'] as bool,
+        publishedAt: _dateOrNull(json['published_at']),
+        updatedAt: _date(json['updated_at']),
+      );
+
+  final String id;
+  final String title;
+  final String body;
+  final bool pinned;
+  final DateTime? publishedAt;
+  final DateTime updatedAt;
+}

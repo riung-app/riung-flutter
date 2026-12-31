@@ -1,0 +1,100 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:riung_flutter/riung_flutter.dart';
+
+import 'fake_backend.dart';
+
+void main() {
+  test('space parses the example of open.yaml', () {
+    final space = RiungSpace.fromJson(spaceJson);
+    expect(space.id, '0b9f6a4e-3c1d-4b7a-9a52-6d0c2f1e8a11');
+    expect(space.slug, 'alumni-durisawo');
+    expect(space.name, 'Alumni Durisawo');
+    expect(space.summary, 'Ikatan alumni.');
+    expect(space.description, isNull);
+    expect(space.logoUrl, isNull);
+    expect(space.coverImageUrl, isNull);
+    expect(space.type, 'community');
+    expect(space.verificationStatus, 'verified');
+    expect(space.city, 'Ponorogo');
+    expect(space.region, 'Jawa Timur');
+    expect(space.countryCode, 'ID');
+    expect(space.timezone, 'Asia/Jakarta');
+  });
+
+  test('member parses, with and without the nullable join date', () {
+    final member = RiungMember.fromJson({
+      'id': 'm1',
+      'name': 'Siti',
+      'roles': ['Ketua', 'Bendahara'],
+      'joined_at': '2024-03-01T10:00:00+07:00',
+    });
+    expect(member.roles, ['Ketua', 'Bendahara']);
+    expect(member.joinedAt, DateTime.utc(2024, 3, 1, 3));
+    expect(member.joinedAt!.isUtc, isTrue);
+
+    expect(RiungMember.fromJson(memberJson(1)).joinedAt, isNull);
+    // `joined_at` is not required by the schema, so it may be left out.
+    expect(
+      RiungMember.fromJson({'id': 'm', 'name': 'n', 'roles': <String>[]})
+          .joinedAt,
+      isNull,
+    );
+  });
+
+  test('event parses with dates in UTC', () {
+    final event = RiungEvent.fromJson({
+      'id': 'e1',
+      'series_id': 's1',
+      'title': 'Reuni',
+      'summary': 'Ringkas',
+      'description': null,
+      'type': 'gathering',
+      'visibility': 'public',
+      'timezone': 'Asia/Jakarta',
+      'location_type': 'online',
+      'cover_image_url': 'https://cdn.example/cover.jpg',
+      'starts_at': '2026-12-31T12:00:00Z',
+      'ends_at': '2026-12-31T14:00:00Z',
+      'canceled': true,
+    });
+    expect(event.seriesId, 's1');
+    expect(event.summary, 'Ringkas');
+    expect(event.description, isNull);
+    expect(event.visibility, 'public');
+    expect(event.locationType, 'online');
+    expect(event.coverImageUrl, 'https://cdn.example/cover.jpg');
+    expect(event.startsAt, DateTime.utc(2026, 12, 31, 12));
+    expect(event.endsAt, DateTime.utc(2026, 12, 31, 14));
+    expect(event.canceled, isTrue);
+  });
+
+  test('announcement parses, published date nullable', () {
+    final announcement = RiungAnnouncement.fromJson(
+      announcementJson('a1', pinned: true),
+    );
+    expect(announcement.title, 'Announcement a1');
+    expect(announcement.body, 'Body a1');
+    expect(announcement.pinned, isTrue);
+    expect(announcement.publishedAt, DateTime.utc(2026, 12, 1, 3));
+    expect(announcement.updatedAt, DateTime.utc(2026, 12, 2, 3));
+
+    final draft = RiungAnnouncement.fromJson({
+      ...announcementJson('a2'),
+      'published_at': null,
+    });
+    expect(draft.publishedAt, isNull);
+  });
+
+  test('page parses its items and counters', () {
+    final page = RiungPage.fromJson({
+      'items': [memberJson(1), memberJson(2)],
+      'total': 45,
+      'limit': 2,
+      'offset': 20,
+    }, RiungMember.fromJson);
+    expect(page.items.map((m) => m.name), ['Member 1', 'Member 2']);
+    expect(page.total, 45);
+    expect(page.limit, 2);
+    expect(page.offset, 20);
+  });
+}

@@ -1,0 +1,119 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:riung_flutter/riung_flutter.dart';
+
+/// The example of `GET /open/v1/space` in open.yaml.
+const spaceJson = <String, Object?>{
+  'id': '0b9f6a4e-3c1d-4b7a-9a52-6d0c2f1e8a11',
+  'slug': 'alumni-durisawo',
+  'name': 'Alumni Durisawo',
+  'summary': 'Ikatan alumni.',
+  'description': null,
+  'logo_url': null,
+  'cover_image_url': null,
+  'type': 'community',
+  'verification_status': 'verified',
+  'city': 'Ponorogo',
+  'region': 'Jawa Timur',
+  'country_code': 'ID',
+  'timezone': 'Asia/Jakarta',
+};
+
+Map<String, Object?> eventJson(
+  String id, {
+  required DateTime startsAt,
+  String? title,
+  bool canceled = false,
+}) => {
+  'id': id,
+  'series_id': 'series-$id',
+  'title': title ?? 'Event $id',
+  'summary': null,
+  'description': null,
+  'type': 'gathering',
+  'visibility': 'members',
+  'timezone': 'Asia/Jakarta',
+  'location_type': 'offline',
+  'cover_image_url': null,
+  'starts_at': startsAt.toUtc().toIso8601String(),
+  'ends_at': startsAt.toUtc().add(const Duration(hours: 2)).toIso8601String(),
+  'canceled': canceled,
+};
+
+Map<String, Object?> announcementJson(String id, {bool pinned = false}) => {
+  'id': id,
+  'title': 'Announcement $id',
+  'body': 'Body $id',
+  'pinned': pinned,
+  'published_at': '2026-12-01T03:00:00Z',
+  'updated_at': '2026-12-02T03:00:00Z',
+};
+
+Map<String, Object?> memberJson(int i) => {
+  'id': 'member-$i',
+  'name': 'Member $i',
+  'roles': <String>[],
+  'joined_at': null,
+};
+
+http.Response json(int status, Object? body, {Map<String, String>? headers}) =>
+    http.Response.bytes(
+      utf8.encode(jsonEncode(body)),
+      status,
+      headers: {'content-type': 'application/json', ...?headers},
+    );
+
+http.Response errorJson(
+  int status,
+  String code, {
+  Map<String, String>? headers,
+}) => json(status, {
+  'error': {'code': code, 'message': 'message of $code'},
+}, headers: headers);
+
+/// An in-memory partner backend. Change the lists to change its answers.
+class FakeBackend {
+  Map<String, Object?> space = spaceJson;
+  List<Map<String, Object?>> members = [];
+  List<Map<String, Object?>> events = [];
+  List<Map<String, Object?>> announcements = [];
+
+  /// Answer every request with this status while set.
+  int? failWith;
+
+  final requests = <http.Request>[];
+
+  late final client = RiungClient(
+    baseUrl: 'https://api.partner.example/riung/',
+    tokenProvider: () async => 'app-token',
+    httpClient: MockClient(_handle),
+  );
+
+  Future<http.Response> _handle(http.Request request) async {
+    requests.add(request);
+    if (failWith case final status?) return errorJson(status, 'FAILED');
+    final segments = request.url.pathSegments.skip(1).toList();
+    if (segments.length == 1 && segments[0] == 'space') {
+      return json(200, space);
+    }
+    final rows = {
+      'members': members,
+      'events': events,
+      'announcements': announcements,
+    }[segments[0]]!;
+    if (segments.length == 2) {
+      final row = rows.where((row) => row['id'] == segments[1]).firstOrNull;
+      return row == null ? errorJson(404, 'NOT_FOUND') : json(200, row);
+    }
+    final limit = int.parse(request.url.queryParameters['limit']!);
+    final offset = int.parse(request.url.queryParameters['offset']!);
+    return json(200, {
+      'items': rows.skip(offset).take(limit).toList(),
+      'total': rows.length,
+      'limit': limit,
+      'offset': offset,
+    });
+  }
+}
