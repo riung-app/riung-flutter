@@ -17,6 +17,9 @@ your Flutter app  ->  your own backend  ->  Riung
 - Your backend checks that token the way it checks every other request, then
   asks Riung with the key. The [`riung-go`](https://github.com/riung-app/riung-go) package does this for
   a Go backend in a few lines.
+- Use an `https://` address for `baseUrl` in production. The session token
+  of your app travels to your backend with every request. Plain `http://` is
+  for a local backend during development only.
 
 ## Install
 
@@ -31,7 +34,7 @@ dependencies:
   riung_flutter:
     git:
       url: https://github.com/riung-app/riung-flutter.git
-      ref: v0.1.1
+      ref: v0.1.2
 ```
 
 ## Show the space
