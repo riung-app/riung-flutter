@@ -20,12 +20,18 @@ your Flutter app  ->  your own backend  ->  Riung
 
 ## Install
 
+```
+flutter pub add riung_flutter
+```
+
+Or straight from the repository, pinned to a release tag:
+
 ```yaml
 dependencies:
   riung_flutter:
     git:
       url: https://github.com/riung-app/riung-flutter.git
-      ref: v0.1.0
+      ref: v0.1.1
 ```
 
 ## Show the space
