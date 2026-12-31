@@ -5,6 +5,9 @@ import '../models.dart';
 import '../strings.dart';
 import 'common.dart';
 
+/// One member: avatar, name, roles as labels, then the join date.
+///
+/// Laid out by hand, so a list tile theme of the host app cannot shift it.
 class MemberTile extends StatelessWidget {
   const MemberTile({super.key, required this.member, required this.strings});
 
@@ -13,17 +16,44 @@ class MemberTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final details = [
-      if (member.roles.isNotEmpty) member.roles.join(', '),
-      if (member.joinedAt case final joinedAt?)
-        '${strings.joined} ${formatDate(context, joinedAt)}',
-    ];
-    return ListTile(
-      leading: CircleAvatar(
-        child: ExcludeSemantics(child: Text(initialOf(member.name))),
+    final theme = Theme.of(context);
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          spacing: 12,
+          children: [
+            InitialAvatar(member.name),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+                  Text(
+                    member.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (member.roles.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [for (final role in member.roles) Pill(role)],
+                    ),
+                  if (member.joinedAt case final joinedAt?)
+                    Text(
+                      '${strings.joined} ${formatDate(strings, joinedAt)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      title: Text(member.name),
-      subtitle: details.isEmpty ? null : Text(details.join(' · ')),
     );
   }
 }
@@ -48,6 +78,7 @@ class RiungMemberList extends StatelessWidget {
     final s = strings ?? RiungStrings.of(context);
     return RiungScreen(
       title: s.members,
+      strings: s,
       showAppBar: showAppBar,
       child: PagedList<RiungMember>(
         load: (limit, offset) =>

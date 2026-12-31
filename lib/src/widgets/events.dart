@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../client.dart';
+import '../markdown.dart';
 import '../models.dart';
 import '../strings.dart';
+import 'about.dart';
 import 'common.dart';
 
 /// Calls [onEventTap] when given, else opens [RiungEventDetail].
@@ -14,11 +16,9 @@ void openEvent(
   ValueChanged<RiungEvent>? onEventTap,
 ) {
   if (onEventTap != null) return onEventTap(event);
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) =>
-          RiungEventDetail(client: client, eventId: event.id, strings: strings),
-    ),
+  pushScreen(
+    context,
+    RiungEventDetail(client: client, eventId: event.id, strings: strings),
   );
 }
 
@@ -38,12 +38,21 @@ class EventTile extends StatelessWidget {
   Widget build(BuildContext context) => ListTile(
     title: Text(
       event.title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
       style: event.canceled
           ? const TextStyle(decoration: TextDecoration.lineThrough)
           : null,
     ),
-    subtitle: Text(formatEventTime(context, event)),
-    trailing: event.canceled ? ErrorBadge(strings.canceled) : null,
+    // The mark sits under the time, so a long title keeps its width.
+    subtitle: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Text(formatEventTime(strings, event)),
+        if (event.canceled) Pill(strings.canceled, error: true),
+      ],
+    ),
     onTap: onTap,
   );
 }
@@ -73,6 +82,7 @@ class RiungEventList extends StatelessWidget {
     final s = strings ?? RiungStrings.of(context);
     return RiungScreen(
       title: s.events,
+      strings: s,
       showAppBar: showAppBar,
       child: PagedList<RiungEvent>(
         load: (limit, offset) =>
@@ -110,6 +120,7 @@ class RiungEventDetail extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return RiungScreen(
       title: s.event,
+      strings: s,
       showAppBar: showAppBar,
       child: Loader<RiungEvent>(
         key: ValueKey(eventId),
@@ -126,20 +137,21 @@ class RiungEventDetail extends StatelessWidget {
                 spacing: 12,
                 children: [
                   Text(event.title, style: text.headlineSmall),
-                  if (event.canceled) ErrorBadge(s.canceled),
+                  if (event.canceled) Pill(s.canceled, error: true),
                   Row(
                     spacing: 8,
                     children: [
                       const ExcludeSemantics(
                         child: Icon(Icons.schedule_outlined, size: 20),
                       ),
-                      Expanded(child: Text(formatEventTime(context, event))),
+                      Expanded(child: Text(formatEventTime(s, event))),
                     ],
                   ),
                   if (event.summary case final summary?)
                     Text(summary, style: text.bodyLarge),
                   if (event.description case final description?)
-                    Text(description, style: text.bodyMedium),
+                    MarkdownText(description, style: text.bodyMedium),
+                  OpenInRiung(strings: s, uri: riungLink(event.url)),
                 ],
               ),
             ),

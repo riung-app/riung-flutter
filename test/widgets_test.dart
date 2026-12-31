@@ -65,9 +65,7 @@ void main() {
     );
   });
 
-  testWidgets('strings follow the locale, Indonesian by default', (
-    tester,
-  ) async {
+  testWidgets('strings follow the locale, English by default', (tester) async {
     Future<RiungStrings> stringsFor(Locale locale) async {
       late RiungStrings strings;
       await tester.pumpWidget(
@@ -87,7 +85,7 @@ void main() {
 
     expect(await stringsFor(const Locale('id')), same(RiungStrings.id));
     expect(await stringsFor(const Locale('en', 'US')), same(RiungStrings.en));
-    expect(await stringsFor(const Locale('fr')), same(RiungStrings.id));
+    expect(await stringsFor(const Locale('fr')), same(RiungStrings.en));
   });
 
   testWidgets('strings can be overridden', (tester) async {
@@ -122,7 +120,10 @@ void main() {
       ..failWith = 503;
 
     await pumpScreen(tester, RiungMemberList(client: backend.client));
-    expect(find.text('The service is busy. Try again later.'), findsOneWidget);
+    expect(
+      find.text('The service is busy. Try again in a moment.'),
+      findsOneWidget,
+    );
     expect(find.text('Member 1'), findsNothing);
 
     backend.failWith = null;
@@ -144,10 +145,7 @@ void main() {
       tester,
       RiungAnnouncementDetail(client: backend.client, announcementId: 'a1'),
     );
-    expect(
-      find.text('Your session ended. Please sign in again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Sign in to see this community.'), findsOneWidget);
 
     backend.failWith = null;
     await tester.tap(find.text('Try again'));
@@ -214,12 +212,13 @@ void main() {
 
     await pumpScreen(tester, RiungEventList(client: backend.client));
 
-    final context = tester.element(find.byType(RiungEventList));
-    final l = MaterialLocalizations.of(context);
     final local = startsAt.toLocal();
-    final date = l.formatShortDate(local);
-    final time = l.formatTimeOfDay(TimeOfDay.fromDateTime(local));
-    expect(find.textContaining('$date $time'), findsOneWidget);
+    final date = '${local.day} ${RiungStrings.en.months[local.month - 1]}';
+    final time = '${local.hour}'.padLeft(2, '0');
+    expect(
+      find.textContaining('$date ${local.year}, $time:00'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('onEventTap lets the host app route itself', (tester) async {

@@ -80,8 +80,18 @@ class FakeBackend {
   List<Map<String, Object?>> events = [];
   List<Map<String, Object?>> announcements = [];
 
+  /// Whether the user is a member. Null: the backend has no `/membership`
+  /// route, as a backend built before it.
+  bool? member;
+
+  /// Answer `/membership` alone with this status while set.
+  int? membershipFailWith;
+
   /// Answer every request with this status while set.
   int? failWith;
+
+  /// Sent as `Retry-After` with [failWith].
+  String? retryAfter;
 
   final requests = <http.Request>[];
 
@@ -93,8 +103,20 @@ class FakeBackend {
 
   Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
-    if (failWith case final status?) return errorJson(status, 'FAILED');
+    if (failWith case final status?) {
+      return errorJson(status, 'FAILED', headers: {'retry-after': ?retryAfter});
+    }
     final segments = request.url.pathSegments.skip(1).toList();
+    if (segments.length == 1 && segments[0] == 'membership') {
+      if (membershipFailWith case final status?) {
+        return errorJson(status, 'FAILED');
+      }
+      return switch (member) {
+        null => errorJson(404, 'NOT_FOUND'),
+        true => json(200, {'member': true, 'membership': memberJson(7)}),
+        false => json(200, {'member': false, 'membership': null}),
+      };
+    }
     if (segments.length == 1 && segments[0] == 'space') {
       return json(200, space);
     }

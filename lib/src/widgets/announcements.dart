@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../client.dart';
+import '../markdown.dart';
 import '../models.dart';
 import '../strings.dart';
+import 'about.dart';
 import 'common.dart';
 
 /// Calls [onAnnouncementTap] when given, else opens [RiungAnnouncementDetail].
@@ -14,13 +16,12 @@ void openAnnouncement(
   ValueChanged<RiungAnnouncement>? onAnnouncementTap,
 ) {
   if (onAnnouncementTap != null) return onAnnouncementTap(announcement);
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => RiungAnnouncementDetail(
-        client: client,
-        announcementId: announcement.id,
-        strings: strings,
-      ),
+  pushScreen(
+    context,
+    RiungAnnouncementDetail(
+      client: client,
+      announcementId: announcement.id,
+      strings: strings,
     ),
   );
 }
@@ -45,7 +46,7 @@ class AnnouncementTile extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
     ),
     subtitle: Text(
-      announcement.body,
+      markdownToPlain(announcement.body).replaceAll(RegExp(r'\s+'), ' '),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     ),
@@ -80,6 +81,7 @@ class RiungAnnouncementList extends StatelessWidget {
     final s = strings ?? RiungStrings.of(context);
     return RiungScreen(
       title: s.announcements,
+      strings: s,
       showAppBar: showAppBar,
       child: PagedList<RiungAnnouncement>(
         load: (limit, offset) =>
@@ -122,6 +124,7 @@ class RiungAnnouncementDetail extends StatelessWidget {
     final theme = Theme.of(context);
     return RiungScreen(
       title: s.announcement,
+      strings: s,
       showAppBar: showAppBar,
       child: Loader<RiungAnnouncement>(
         key: ValueKey(announcementId),
@@ -135,7 +138,7 @@ class RiungAnnouncementDetail extends StatelessWidget {
             Text(
               [
                 formatDate(
-                  context,
+                  s,
                   announcement.publishedAt ?? announcement.updatedAt,
                 ),
                 if (announcement.pinned) s.pinned,
@@ -145,7 +148,9 @@ class RiungAnnouncementDetail extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Text(announcement.body, style: theme.textTheme.bodyLarge),
+            MarkdownText(announcement.body, style: theme.textTheme.bodyLarge),
+            const SizedBox(height: 16),
+            OpenInRiung(strings: s, uri: riungLink(announcement.url)),
           ],
         ),
       ),

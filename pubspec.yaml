@@ -1,6 +1,6 @@
 name: riung_flutter
 description: "Ready-made Flutter screens for a Riung space, served through your own backend."
-version: 0.1.2
+version: 0.2.0
 repository: https://github.com/riung-app/riung-flutter
 
 environment:
@@ -16,3 +16,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/riung-logo.png
+    - assets/riung-logo-white.png

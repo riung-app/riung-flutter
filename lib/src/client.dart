@@ -71,6 +71,15 @@ class RiungClient {
 
   Future<RiungSpace> getSpace() => _get('/space', RiungSpace.fromJson);
 
+  /// Whether the user of your app is a member of the space. Your backend
+  /// knows who the user is from the session token; nothing else is sent.
+  ///
+  /// Throws [RiungNotFoundException] when your backend does not serve this
+  /// route. Ask at most once per screen: your backend caches the answer for a
+  /// short time and Riung limits these checks.
+  Future<RiungMembership> getMembership() =>
+      _get('/membership', RiungMembership.fromJson);
+
   Future<RiungPage<RiungMember>> listMembers({
     int limit = 20,
     int offset = 0,

@@ -42,6 +42,26 @@ void main() {
     }
   });
 
+  test('membership is asked with the token and nothing else', () async {
+    final backend = FakeBackend()..member = true;
+
+    final answer = await backend.client.getMembership();
+
+    expect(answer.member, isTrue);
+    expect(answer.membership!.id, 'member-7');
+    final request = backend.requests.single;
+    expect('${request.url}', 'https://api.partner.example/riung/membership');
+    expect(request.headers['Authorization'], 'Bearer app-token');
+    expect(request.body, isEmpty);
+
+    // A backend without the route answers 404.
+    backend.member = null;
+    expect(
+      backend.client.getMembership(),
+      throwsA(isA<RiungNotFoundException>()),
+    );
+  });
+
   test('a null token sends no Authorization header', () async {
     late http.Request seen;
     final client = clientOf((request) async {

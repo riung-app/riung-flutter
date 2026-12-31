@@ -50,6 +50,7 @@ class RiungSpace {
     this.city,
     this.region,
     this.countryCode,
+    this.url,
   });
 
   factory RiungSpace.fromJson(Map<String, dynamic> json) => RiungSpace(
@@ -66,6 +67,7 @@ class RiungSpace {
     region: json['region'] as String?,
     countryCode: json['country_code'] as String?,
     timezone: json['timezone'] as String,
+    url: json['url'] as String?,
   );
 
   final String id;
@@ -83,6 +85,10 @@ class RiungSpace {
 
   /// IANA name, for example `Asia/Jakarta`.
   final String timezone;
+
+  /// The "Open in Riung" link. Null when the space has no public page, or
+  /// when the backend does not send it yet.
+  final String? url;
 }
 
 /// A member of the space. Personal data: no email address or phone number.
@@ -110,6 +116,27 @@ class RiungMember {
   final DateTime? joinedAt;
 }
 
+/// Whether the user of your app is a member of the space.
+///
+/// "Not a member" covers every reason alike: no Riung account, an account
+/// that has not joined, or an email address not yet verified on Riung.
+class RiungMembership {
+  const RiungMembership({required this.member, this.membership});
+
+  factory RiungMembership.fromJson(Map<String, dynamic> json) =>
+      RiungMembership(
+        member: json['member'] as bool,
+        membership: json['membership'] == null
+            ? null
+            : RiungMember.fromJson(json['membership'] as Map<String, dynamic>),
+      );
+
+  final bool member;
+
+  /// The member, when [member] is true.
+  final RiungMember? membership;
+}
+
 /// One scheduled occurrence of a space activity.
 class RiungEvent {
   const RiungEvent({
@@ -126,6 +153,7 @@ class RiungEvent {
     this.summary,
     this.description,
     this.coverImageUrl,
+    this.url,
   });
 
   factory RiungEvent.fromJson(Map<String, dynamic> json) => RiungEvent(
@@ -142,6 +170,7 @@ class RiungEvent {
     startsAt: _date(json['starts_at']),
     endsAt: _date(json['ends_at']),
     canceled: json['canceled'] as bool,
+    url: json['url'] as String?,
   );
 
   /// Occurrence ID.
@@ -164,6 +193,10 @@ class RiungEvent {
   final DateTime startsAt;
   final DateTime endsAt;
   final bool canceled;
+
+  /// The "Open in Riung" link. Null when the space has no public page, or
+  /// when the backend does not send it yet.
+  final String? url;
 }
 
 class RiungAnnouncement {
@@ -174,6 +207,7 @@ class RiungAnnouncement {
     required this.pinned,
     required this.updatedAt,
     this.publishedAt,
+    this.url,
   });
 
   factory RiungAnnouncement.fromJson(Map<String, dynamic> json) =>
@@ -184,6 +218,7 @@ class RiungAnnouncement {
         pinned: json['pinned'] as bool,
         publishedAt: _dateOrNull(json['published_at']),
         updatedAt: _date(json['updated_at']),
+        url: json['url'] as String?,
       );
 
   final String id;
@@ -192,4 +227,8 @@ class RiungAnnouncement {
   final bool pinned;
   final DateTime? publishedAt;
   final DateTime updatedAt;
+
+  /// The "Open in Riung" link. An announcement has no page of its own, so
+  /// this is the link of the space. Null as for the space.
+  final String? url;
 }

@@ -7,18 +7,73 @@ import 'package:riung_flutter/riung_flutter.dart';
 
 void main() => runApp(const ExampleApp());
 
-class ExampleApp extends StatelessWidget {
+class ExampleApp extends StatefulWidget {
   const ExampleApp({super.key});
+
+  @override
+  State<ExampleApp> createState() => _ExampleAppState();
+}
+
+class _ExampleAppState extends State<ExampleApp> {
+  // The host app picks the language. Here a button switches it.
+  var _strings = RiungStrings.en;
+  var _dark = false;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'riung_flutter example',
-    theme: ThemeData(colorSchemeSeed: Colors.teal),
-    darkTheme: ThemeData(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
       colorSchemeSeed: Colors.teal,
-      brightness: Brightness.dark,
+      brightness: _dark ? Brightness.dark : Brightness.light,
     ),
-    home: RiungSpaceDetail(client: _client),
+    home: Scaffold(
+      appBar: AppBar(title: const Text('Your app')),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            Builder(
+              builder: (context) => FilledButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => RiungSpaceScreen(
+                      client: _client,
+                      strings: _strings,
+                      // Open the address with your own tools, for example
+                      // the url_launcher package.
+                      onOpenLink: (uri) => debugPrint('open $uri'),
+                    ),
+                  ),
+                ),
+                child: const Text('Open the community'),
+              ),
+            ),
+            OutlinedButton(
+              onPressed: () => setState(() {
+                _strings = identical(_strings, RiungStrings.en)
+                    ? RiungStrings.id
+                    : RiungStrings.en;
+              }),
+              child: Text(
+                identical(_strings, RiungStrings.en)
+                    ? 'Language: English'
+                    : 'Language: Indonesian',
+              ),
+            ),
+            OutlinedButton(
+              onPressed: () => setState(() => _isMember = !_isMember),
+              child: Text(_isMember ? 'User: a member' : 'User: not joined'),
+            ),
+            OutlinedButton(
+              onPressed: () => setState(() => _dark = !_dark),
+              child: Text(_dark ? 'Theme: dark' : 'Theme: light'),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 
@@ -31,6 +86,9 @@ final _client = RiungClient(
 );
 
 final _now = DateTime.now().toUtc();
+
+// What the fake backend answers on `/membership`.
+var _isMember = true;
 
 Map<String, Object?> _event(int i, int daysFromNow, {bool canceled = false}) {
   final start = _now.add(Duration(days: daysFromNow));
@@ -51,6 +109,7 @@ Map<String, Object?> _event(int i, int daysFromNow, {bool canceled = false}) {
     'timezone': 'Asia/Jakarta',
     'location_type': 'offline',
     'cover_image_url': null,
+    'url': 'https://riung.app/s/alumni-durisawo/e/event-$i',
     'starts_at': start.toIso8601String(),
     'ends_at': start.add(const Duration(hours: 2)).toIso8601String(),
     'canceled': canceled,
@@ -72,8 +131,10 @@ final _announcements = [
       'id': 'announcement-$i',
       'title': i == 0 ? 'Iuran tahun ini' : 'Pengumuman ke-$i',
       'body':
-          'Assalamualaikum. Berikut informasi untuk seluruh anggota. '
-          'Silakan hubungi pengurus bila ada pertanyaan.',
+          // Bodies come from Riung as Markdown.
+          'Assalamualaikum\\. Berikut **informasi** untuk seluruh anggota\\.\n\n'
+          '- Iuran dibayar ke bendahara\n- Batas akhir bulan ini\n\n'
+          'Silakan hubungi pengurus bila ada pertanyaan\\.',
       'pinned': i == 0,
       'published_at': _now.subtract(Duration(days: i)).toIso8601String(),
       'updated_at': _now.subtract(Duration(days: i)).toIso8601String(),
@@ -106,6 +167,7 @@ const _space = {
   'region': 'Jawa Timur',
   'country_code': 'ID',
   'timezone': 'Asia/Jakarta',
+  'url': 'https://riung.app/s/alumni-durisawo',
 };
 
 Future<http.Response> _fakeBackend(http.Request request) async {
@@ -117,7 +179,12 @@ Future<http.Response> _fakeBackend(http.Request request) async {
     'announcements': _announcements,
   };
   Object? body;
-  if (segments.length == 1 && segments[0] == 'space') {
+  if (segments.length == 1 && segments[0] == 'membership') {
+    body = {
+      'member': _isMember,
+      'membership': _isMember ? _members.first : null,
+    };
+  } else if (segments.length == 1 && segments[0] == 'space') {
     body = _space;
   } else if (lists[segments[0]] case final rows?) {
     if (segments.length == 1) {

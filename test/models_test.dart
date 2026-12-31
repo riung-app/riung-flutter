@@ -85,6 +85,50 @@ void main() {
     expect(draft.publishedAt, isNull);
   });
 
+  test('url is kept when sent, and null when null or left out', () {
+    const url = 'https://riung.app/s/alumni-durisawo';
+    final event = eventJson('e1', startsAt: DateTime.utc(2026));
+    final announcement = announcementJson('a1');
+
+    // Sent.
+    expect(RiungSpace.fromJson({...spaceJson, 'url': url}).url, url);
+    expect(
+      RiungEvent.fromJson({...event, 'url': '$url/e/e1'}).url,
+      '$url/e/e1',
+    );
+    expect(RiungAnnouncement.fromJson({...announcement, 'url': url}).url, url);
+    // Null: the space has no public page.
+    expect(RiungSpace.fromJson({...spaceJson, 'url': null}).url, isNull);
+    expect(RiungEvent.fromJson({...event, 'url': null}).url, isNull);
+    expect(
+      RiungAnnouncement.fromJson({...announcement, 'url': null}).url,
+      isNull,
+    );
+    // Left out: a backend from before the field.
+    expect(RiungSpace.fromJson(spaceJson).url, isNull);
+    expect(RiungEvent.fromJson(event).url, isNull);
+    expect(RiungAnnouncement.fromJson(announcement).url, isNull);
+  });
+
+  test('membership parses a member and a non-member', () {
+    final yes = RiungMembership.fromJson({
+      'member': true,
+      'membership': {
+        'id': 'm1',
+        'name': 'Siti',
+        'roles': ['Ketua'],
+        'joined_at': null,
+      },
+    });
+    expect(yes.member, isTrue);
+    expect(yes.membership!.name, 'Siti');
+    expect(yes.membership!.joinedAt, isNull);
+
+    final no = RiungMembership.fromJson({'member': false, 'membership': null});
+    expect(no.member, isFalse);
+    expect(no.membership, isNull);
+  });
+
   test('page parses its items and counters', () {
     final page = RiungPage.fromJson({
       'items': [memberJson(1), memberJson(2)],
