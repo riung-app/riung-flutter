@@ -107,10 +107,19 @@ class RiungClient {
   Future<RiungMembership> getMembership() =>
       _get('/membership', RiungMembership.fromJson);
 
+  /// With [query], only members whose name contains that text, case ignored.
+  /// At most 100 characters.
   Future<RiungPage<RiungMember>> listMembers({
     int limit = 20,
     int offset = 0,
-  }) => _list('/members', limit, offset, RiungMember.fromJson);
+    String query = '',
+  }) => _list(
+    '/members',
+    limit,
+    offset,
+    RiungMember.fromJson,
+    query: query.trim(),
+  );
 
   /// One item per scheduled occurrence, newest first.
   Future<RiungPage<RiungEvent>> listEvents({int limit = 20, int offset = 0}) =>
@@ -211,9 +220,11 @@ class RiungClient {
     String path,
     int limit,
     int offset,
-    T Function(Map<String, dynamic> json) itemFromJson,
-  ) => _get(
-    '$path?limit=$limit&offset=$offset',
+    T Function(Map<String, dynamic> json) itemFromJson, {
+    String query = '',
+  }) => _get(
+    '$path?limit=$limit&offset=$offset'
+    '${query.isEmpty ? '' : '&q=${Uri.encodeQueryComponent(query)}'}',
     (json) => RiungPage.fromJson(json, itemFromJson),
   );
 

@@ -7,7 +7,6 @@ import 'package:hugeicons/hugeicons.dart';
 import '../client.dart';
 import '../models.dart';
 import '../strings.dart';
-import 'about.dart';
 import 'common.dart';
 
 /// The next [count] events that have not ended, soonest first.
@@ -24,16 +23,10 @@ Future<List<RiungEvent>> upcomingEvents(RiungClient client, int count) async {
 
 /// Cover, logo, name, place and summary of the space.
 class SpaceHeader extends StatelessWidget {
-  const SpaceHeader({
-    super.key,
-    required this.space,
-    required this.strings,
-    this.showOpenInRiung = true,
-  });
+  const SpaceHeader({super.key, required this.space, required this.strings});
 
   final RiungSpace space;
   final RiungStrings strings;
-  final bool showOpenInRiung;
 
   @override
   Widget build(BuildContext context) {
@@ -41,10 +34,6 @@ class SpaceHeader extends StatelessWidget {
     final scheme = theme.colorScheme;
     final muted = scheme.onSurfaceVariant;
     final place = [?space.city, ?space.region].join(', ');
-    // With a way to open links, the action sits on the row of the logo, at
-    // the end. Without one the address is shown under the summary.
-    final canOpen = RiungActions.maybeOf(context)?.onOpenLink != null;
-    final action = showOpenInRiung && canOpen;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -115,18 +104,11 @@ class SpaceHeader extends StatelessWidget {
           ],
         ),
         Padding(
-          padding: EdgeInsets.fromLTRB(20, action ? 8 : 48, 20, 0),
+          // The way to Riung is the sheet behind the Riung logo, not here.
+          padding: const EdgeInsets.fromLTRB(20, 48, 20, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (action) ...[
-                OpenInRiung(
-                  strings: strings,
-                  uri: riungLink(space.url),
-                  alignment: AlignmentDirectional.centerEnd,
-                ),
-                const SizedBox(height: 4),
-              ],
               Text(
                 space.name,
                 maxLines: 3,
@@ -166,10 +148,6 @@ class SpaceHeader extends StatelessWidget {
                     height: 1.55,
                   ),
                 ),
-              ],
-              if (showOpenInRiung && !canOpen) ...[
-                const SizedBox(height: 16),
-                OpenInRiung(strings: strings, uri: riungLink(space.url)),
               ],
             ],
           ),

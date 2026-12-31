@@ -88,7 +88,7 @@ Never return a Riung API key here.
 | `RiungAnnouncementDetail(client:, announcementId:)` | One announcement. |
 | `RiungPostList(client:)` | The public posts of the feed, pinned first. |
 | `RiungPostDetail(client:, postId:)` | One post, with every image and the numbers of reactions and replies. |
-| `RiungMemberList(client:)` | Member directory: name, roles and join date. No email address or phone number. |
+| `RiungMemberList(client:)` | Member directory: name, roles and join date, with a search by name. Loads 20 at a time as it is scrolled. No email address or phone number. |
 | `RiungSpaceDetail(client:)` | The space on one scrolling page, without navigation. The first design; prefer `RiungSpaceScreen`. |
 
 `RiungSpaceScreen` has four tabs:
@@ -172,8 +172,8 @@ nothing to set up.
 
 ### Open in Riung
 
-The identity of the space, the "not joined yet" state and the "What is Riung?"
-sheet offer "Open in Riung". Events, announcements and posts are shown whole
+The "What is Riung?" sheet behind the Riung logo and the "not joined yet"
+state offer "Open in Riung". The identity of the space does not. Events, announcements and posts are shown whole
 in your app and do not send the user away. The package has no dependency for opening links,
 so it hands the address to your app:
 
@@ -371,7 +371,7 @@ serves exactly these.
 | --- | --- |
 | `/space` | The space object. |
 | `/membership` | Optional. `{"member": true, "membership": {...}}` or `{"member": false, "membership": null}`. Answer 404 when you do not offer it. |
-| `/members?limit=&offset=` | A page of members. |
+| `/members?limit=&offset=&q=` | A page of members. With `q`, only names that contain it, and `total` counts those. riung-go v0.5.0 does this. |
 | `/events?limit=&offset=` | A page of events. |
 | `/events/{eventId}` | One event. |
 | `/posts?limit=&offset=` | Optional. A page of public posts. |

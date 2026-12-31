@@ -141,10 +141,10 @@ void main() {
     expect(find.text('What is Riung?'), findsOneWidget);
     expect(find.text(RiungStrings.en.aboutData), findsOneWidget);
     expect(find.text(RiungStrings.en.aboutPartnership), findsOneWidget);
-    // Without `onOpenLink` there is no dead button: the address is shown and
-    // can be copied, on Home and in the sheet.
+    // Without `onOpenLink` there is no dead button: the sheet shows the
+    // address, which can be copied. Home carries neither.
     expect(find.text('Open in Riung'), findsNothing);
-    expect(find.text('riung.app/app'), findsNWidgets(2));
+    expect(find.text('riung.app/app'), findsOneWidget);
 
     await tester.tap(find.text('Copy link').last);
     await tester.pumpAndSettle();
@@ -161,18 +161,20 @@ void main() {
       RiungSpaceScreen(client: fullBackend().client, onOpenLink: opened.add),
     );
 
-    // On the identity of the space.
-    await tester.tap(find.text('Open in Riung'));
-    // And in the sheet.
+    // Not on the identity of the space: the sheet is the one way to Riung.
+    expect(find.text('Open in Riung'), findsNothing);
     await tester.tap(find.bySemanticsLabel('About Riung'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open in Riung').last);
+    final button = find.widgetWithText(FilledButton, 'Open in Riung');
+    // The one action of the sheet, as wide as its text column.
+    expect(
+      tester.getSize(button).width,
+      tester.getSize(find.text(RiungStrings.en.aboutData)).width,
+    );
+    await tester.tap(button);
 
     // Without a `url` in the data: the address that opens the app.
-    expect(opened, [
-      Uri.parse('https://riung.app/app'),
-      Uri.parse('https://riung.app/app'),
-    ]);
+    expect(opened, [Uri.parse('https://riung.app/app')]);
     expect(find.text('Copy link'), findsNothing);
   });
 
@@ -208,8 +210,6 @@ void main() {
       ),
     );
 
-    // The identity of the space.
-    await tester.tap(find.text('Open in Riung'));
     // An event shows itself whole; it does not send the user away.
     await tester.tap(find.text('Kajian'));
     await tester.pumpAndSettle();
@@ -229,7 +229,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open in Riung'), findsNothing);
 
-    expect(opened, [spaceUrl, spaceUrl]);
+    expect(opened, [spaceUrl]);
   });
 
   testWidgets('the not-joined invitation opens the link of the space', (
@@ -459,6 +459,51 @@ void main() {
     await tester.pumpAndSettle();
     backend.failWith = 503;
     await tester.fling(find.text('Member 1'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(find.text('Member 1'), findsOneWidget);
+  });
+
+  testWidgets('members load 20 at a time and can be searched by name', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..members = [
+        for (var i = 1; i <= 45; i++) memberJson(i),
+        {...memberJson(99), 'name': 'Siti Aminah'},
+      ];
+    Iterable<String> asked() => backend.requests
+        .where((request) => request.url.path.endsWith('/members'))
+        .map((request) => request.url.query);
+
+    await pumpScreen(tester, RiungMemberList(client: backend.client));
+    // Only the first page is fetched until the list is scrolled.
+    expect(asked(), ['limit=20&offset=0']);
+    await tester.drag(find.byType(ListView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(asked().elementAt(1), 'limit=20&offset=20');
+
+    // One request once typing pauses, not one a letter.
+    backend.requests.clear();
+    await tester.enterText(find.byType(TextField), 'si');
+    await tester.enterText(find.byType(TextField), ' Siti & am ');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(asked(), ['limit=20&offset=0&q=Siti+%26+am']);
+    expect(find.text('Member 1'), findsNothing);
+
+    backend.requests.clear();
+    await tester.enterText(find.byType(TextField), 'aminah');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.text('Siti Aminah'), findsOneWidget);
+    expect(find.text('Member 1'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.text('No member named "zzz".'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
     expect(find.text('Member 1'), findsOneWidget);
   });
@@ -747,6 +792,23 @@ void main() {
         expect(find.text(RiungStrings.en.retry), findsNothing);
       });
     }
+
+    testWidgets('a pull to refresh asks for the feed again', (tester) async {
+      // The key had no posts scope; it has one now.
+      final backend = feedBackend()..postsFailWith = 502;
+      await pumpScreen(tester, RiungSpaceScreen(client: backend.client));
+      expect(find.text('Upcoming events'), findsOneWidget);
+
+      backend.postsFailWith = null;
+      await tester.fling(
+        find.text('Upcoming events'),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Upcoming events'), findsNothing);
+    });
 
     testWidgets('a busy service keeps the feed and offers a retry', (
       tester,

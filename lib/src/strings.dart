@@ -26,6 +26,9 @@ class RiungStrings {
     required this.noUpcomingEvents,
     required this.noAnnouncements,
     required this.noMembers,
+    required this.searchMembers,
+    required this.clearSearch,
+    required this.noMembersFound,
     required this.canceled,
     required this.pinned,
     required this.joined,
@@ -103,6 +106,9 @@ class RiungStrings {
     noUpcomingEvents: 'No upcoming events.',
     noAnnouncements: 'No announcements yet.',
     noMembers: 'No members yet.',
+    searchMembers: 'Search members',
+    clearSearch: 'Clear search',
+    noMembersFound: 'No member named "{query}".',
     canceled: 'Canceled',
     pinned: 'Pinned',
     joined: 'Joined',
@@ -193,6 +199,9 @@ class RiungStrings {
     noUpcomingEvents: 'Belum ada kegiatan mendatang.',
     noAnnouncements: 'Belum ada pengumuman.',
     noMembers: 'Belum ada anggota.',
+    searchMembers: 'Cari anggota',
+    clearSearch: 'Hapus pencarian',
+    noMembersFound: 'Tidak ada anggota bernama "{query}".',
     canceled: 'Dibatalkan',
     pinned: 'Disematkan',
     joined: 'Bergabung',
@@ -302,6 +311,13 @@ class RiungStrings {
   final String noUpcomingEvents;
   final String noAnnouncements;
   final String noMembers;
+
+  /// The hint of the search field above the member list.
+  final String searchMembers;
+  final String clearSearch;
+
+  /// `{query}` is the text searched for.
+  final String noMembersFound;
   final String canceled;
   final String pinned;
 
@@ -438,6 +454,9 @@ class RiungStrings {
     String? noUpcomingEvents,
     String? noAnnouncements,
     String? noMembers,
+    String? searchMembers,
+    String? clearSearch,
+    String? noMembersFound,
     String? canceled,
     String? pinned,
     String? joined,
@@ -512,6 +531,9 @@ class RiungStrings {
     noUpcomingEvents: noUpcomingEvents ?? this.noUpcomingEvents,
     noAnnouncements: noAnnouncements ?? this.noAnnouncements,
     noMembers: noMembers ?? this.noMembers,
+    searchMembers: searchMembers ?? this.searchMembers,
+    clearSearch: clearSearch ?? this.clearSearch,
+    noMembersFound: noMembersFound ?? this.noMembersFound,
     canceled: canceled ?? this.canceled,
     pinned: pinned ?? this.pinned,
     joined: joined ?? this.joined,

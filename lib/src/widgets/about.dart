@@ -141,7 +141,7 @@ class _AboutSheet extends StatelessWidget {
           Text(s.aboutWhat, style: theme.textTheme.bodyLarge),
           section(s.aboutDataTitle, s.aboutData),
           section(s.aboutPartnershipTitle, s.aboutPartnership),
-          OpenInRiung(strings: s, uri: riungLink(spaceUrl)),
+          OpenInRiung(strings: s, uri: riungLink(spaceUrl), wide: true),
         ],
       ),
     );
@@ -159,11 +159,15 @@ class OpenInRiung extends StatefulWidget {
     required this.strings,
     required this.uri,
     this.alignment = AlignmentDirectional.centerStart,
+    this.wide = false,
   });
 
   final RiungStrings strings;
   final Uri uri;
   final AlignmentGeometry alignment;
+
+  /// The button fills the width, as the one action of a sheet.
+  final bool wide;
 
   @override
   State<OpenInRiung> createState() => _OpenInRiungState();
@@ -182,14 +186,14 @@ class _OpenInRiungState extends State<OpenInRiung> {
     final s = widget.strings;
     final onOpenLink = RiungActions.maybeOf(context)?.onOpenLink;
     if (onOpenLink != null) {
-      return Align(
-        alignment: widget.alignment,
-        child: FilledButton.icon(
-          onPressed: () => onOpenLink(widget.uri),
-          icon: const RiungIcon(HugeIcons.strokeRoundedLinkSquare02, size: 18),
-          label: Text(s.openInRiung),
-        ),
+      final button = FilledButton.icon(
+        onPressed: () => onOpenLink(widget.uri),
+        icon: const RiungIcon(HugeIcons.strokeRoundedLinkSquare02, size: 18),
+        label: Text(s.openInRiung),
       );
+      return widget.wide
+          ? SizedBox(width: double.infinity, child: button)
+          : Align(alignment: widget.alignment, child: button);
     }
     final theme = Theme.of(context);
     // The address without its scheme and trailing slash, as people say it.

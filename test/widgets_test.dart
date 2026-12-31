@@ -165,11 +165,24 @@ void main() {
     expect(find.text('Member 1'), findsOneWidget);
     expect(backend.requests.single.url.query, 'limit=20&offset=0');
 
-    await tester.scrollUntilVisible(find.text('Member 25'), 400);
+    // The search field scrolls too; scroll the list.
+    final list = find.descendant(
+      of: find.byType(ListView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Member 25'),
+      400,
+      scrollable: list,
+    );
     await tester.pumpAndSettle();
     expect(backend.requests[1].url.query, 'limit=20&offset=20');
 
-    await tester.scrollUntilVisible(find.text('Member 45'), 400);
+    await tester.scrollUntilVisible(
+      find.text('Member 45'),
+      400,
+      scrollable: list,
+    );
     await tester.pumpAndSettle();
     expect(backend.requests.map((r) => r.url.query), [
       'limit=20&offset=0',

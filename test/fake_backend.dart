@@ -182,8 +182,12 @@ class FakeBackend {
         });
       }
     }
+    final q = (request.url.queryParameters['q'] ?? '').toLowerCase();
     final rows = {
-      'members': members,
+      'members': [
+        for (final member in members)
+          if ('${member['name']}'.toLowerCase().contains(q)) member,
+      ],
       'events': events,
       'announcements': announcements,
       'posts': posts,

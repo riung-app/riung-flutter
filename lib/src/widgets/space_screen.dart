@@ -150,6 +150,8 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
         _member = member;
         _error = null;
         _loading = false;
+        // A reload asks for the feed again: the key may have its scope now.
+        _feedUnavailable = false;
         _generation++;
       });
     } catch (error) {
@@ -435,7 +437,7 @@ class _RiungSpaceScreenState extends State<RiungSpaceScreen> {
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SpaceHeader(space: space, strings: s, showOpenInRiung: !notJoined),
+        SpaceHeader(space: space, strings: s),
         if (notJoined)
           _JoinInvitation(
             strings: s,

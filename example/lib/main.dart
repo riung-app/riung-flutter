@@ -232,8 +232,12 @@ List<Map<String, Object?>> _sampleReplies(String postId) {
 Future<http.Response> _fakeBackend(http.Request request) async {
   await Future<void>.delayed(const Duration(milliseconds: 400));
   final segments = request.url.pathSegments.skip(1).toList(); // after /riung
+  final q = (request.url.queryParameters['q'] ?? '').toLowerCase();
   final lists = {
-    'members': _members,
+    'members': [
+      for (final member in _members)
+        if ('${member['name']}'.toLowerCase().contains(q)) member,
+    ],
     'events': _events,
     'announcements': _announcements,
     'posts': _feedOpen ? _posts : const <Map<String, Object?>>[],

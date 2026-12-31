@@ -1,3 +1,20 @@
+## 0.5.0
+
+- The member list has a search by name. `RiungClient.listMembers` takes
+  `query`. Your backend needs riung-go v0.5.0, which passes `q` on; an older
+  one ignores it and lists everyone.
+- Members load 20 at a time as the list is scrolled, as before.
+- Fix: Home hid the feed for as long as the screen stayed open once `/posts`
+  had failed (a key without the `posts:read` scope answers 502). A pull to
+  refresh now asks for the feed again.
+- Breaking: `RiungStrings` has three new required texts: `searchMembers`,
+  `clearSearch` and `noMembersFound`. `RiungStrings.en`, `.id` and `copyWith`
+  are not affected.
+- The identity of the space no longer carries "Open in Riung". The way to
+  Riung is the "What is Riung?" sheet behind the Riung logo, and the
+  "not joined yet" state.
+- "Open in Riung" in that sheet fills the width.
+
 ## 0.4.0
 
 `RiungSpaceScreen` now looks like a space in the Riung app.
